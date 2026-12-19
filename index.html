@@ -118,6 +118,21 @@ header{background:var(--menta);color:#fff;padding:10px 14px;display:flex;justify
       <div style="border-top:2px dashed #e2e8f0;margin-top:10px;padding-top:8px">
         <div style="display:flex;justify-content:space-between;font-size:.9rem"><span>Subtotal:</span><span id="txtSub">$0</span></div>
         <div id="rowEmp" style="display:none;justify-content:space-between;font-size:.9rem;color:var(--busy)"><span>Empaque:</span><span id="txtEmp">$0</span></div>
+        <div id="rowDesc" style="display:none;justify-content:space-between;font-size:.9rem;color:var(--ok);font-weight:700"><span>Descuento:</span><span id="txtDesc">-$0</span></div>
+        <div id="boxDescuento" style="background:var(--gris);padding:8px;border-radius:8px;margin:8px 0;font-size:.82rem">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
+            <strong>🏷️ Aplicar Descuento:</strong>
+            <button type="button" onclick="aplicarPromoMiercoles()" style="background:var(--rosa2);color:#fff;border:none;padding:4px 8px;border-radius:6px;font-size:.75rem;font-weight:700">Promo Miércoles (-$8.000)</button>
+          </div>
+          <div style="display:flex;gap:5px">
+            <select id="tipoDesc" onchange="saveMeta();renderCuenta()" style="padding:6px;border-radius:6px;border:1px solid #cbd5e0;font-weight:700">
+              <option value="monto">$ Pesos</option>
+              <option value="porc">% Porc.</option>
+            </select>
+            <input type="number" id="valDesc" placeholder="Valor (ej. 3000 o 10)" oninput="saveMeta();renderCuenta()" style="flex:1;padding:6px;border-radius:6px;border:1px solid #cbd5e0">
+            <input type="text" id="motivoDesc" placeholder="Motivo" oninput="saveMeta()" style="flex:1;padding:6px;border-radius:6px;border:1px solid #cbd5e0">
+          </div>
+        </div>
         <div style="display:flex;justify-content:space-between;font-size:1.2rem;font-weight:800;margin-top:4px"><span>TOTAL:</span><span id="txtTot">$0</span></div>
       </div>
       <button class="btn-full" style="background:var(--menta2)" onclick="comandaCocina()">👨‍🍳 Comanda Cocina</button>
@@ -154,6 +169,19 @@ header{background:var(--menta);color:#fff;padding:10px 14px;display:flex;justify
       <h3>📊 Control de Caja</h3>
       <div id="cajaEstadoBox" style="margin:8px 0"></div>
       <div id="cajaTxt" class="ticket"></div>
+      <div id="boxGastos" style="background:#fffaf0;border:1px solid #fbd38d;padding:10px;border-radius:10px;margin:10px 0">
+        <h4 style="color:#c05621;margin-bottom:6px">💸 Registrar Gasto / Compra</h4>
+        <input class="inp" id="gastoDesc" placeholder="Concepto (ej. Compra fresas, hielo...)">
+        <div style="display:flex;gap:6px">
+          <input type="number" class="inp" id="gastoMonto" placeholder="Monto ($)">
+          <select class="inp" id="gastoMetodo">
+            <option value="Efectivo">💵 Efectivo Caja</option>
+            <option value="Transferencia">📲 Transferencia</option>
+          </select>
+        </div>
+        <button class="btn-full" style="background:#dd6b20;margin-top:0;padding:9px" onclick="registrarGasto()">➖ Guardar Gasto</button>
+        <div id="gastosTurnoList" style="margin-top:8px;font-size:.8rem"></div>
+      </div>
       <div id="facturasTurnoList" style="margin-top:10px"></div>
     </div>
 
@@ -455,44 +483,73 @@ function addItem(it,nota){
   syncSave('cuentas'); renderCuenta(); renderMesas();
 }
 
-function saveMeta(){const c=state.cuentas[mesaAct];c.cliente=document.getElementById('inpCliente').value;c.llevar=document.getElementById('chkLlevar').checked;c.pago=document.getElementById('selPago').value;syncSave('cuentas');renderMesas();}
+function saveMeta(){
+  const c=state.cuentas[mesaAct];
+  c.cliente=document.getElementById('inpCliente').value;
+  c.llevar=document.getElementById('chkLlevar').checked;
+  c.pago=document.getElementById('selPago').value;
+  c.tipoDesc=document.getElementById('tipoDesc').value;
+  c.valDesc=parseFloat(document.getElementById('valDesc').value)||0;
+  c.motivoDesc=document.getElementById('motivoDesc').value;
+  syncSave('cuentas');renderMesas();
+}
+function aplicarPromoMiercoles(){
+  if(userAct&&userAct.role==='mesero')return alert("Solo Cajero o Admin puede aplicar descuentos.");
+  document.getElementById('tipoDesc').value='monto';
+  document.getElementById('valDesc').value=8000;
+  document.getElementById('motivoDesc').value='Promo Miércoles 2x$30.000';
+  saveMeta();renderCuenta();
+}
+function calcDescuento(sub,c){
+  const val=parseFloat(c.valDesc)||0;
+  if(val<=0)return 0;
+  const d=(c.tipoDesc==='porc')?Math.round(sub*(val/100)):val;
+  return Math.min(sub,Math.max(0,d));
+}
+function getTotalMesaActual(){
+  const c=state.cuentas[mesaAct]||{items:[]};
+  const sub=(c.items||[]).reduce((a,b)=>a+(b.price*b.qty),0);
+  const unids=(c.items||[]).reduce((a,b)=>a+b.qty,0);
+  const emp=c.llevar?unids*1000:0;
+  const desc=calcDescuento(sub,c);
+  return Math.max(0,sub+emp-desc);
+}
 function renderCuenta(){
   const c=state.cuentas[mesaAct]||{items:[]};if(!c.items)c.items=[];
-  document.getElementById('titCuenta').innerText="🧾 "+mesaAct;document.getElementById('inpCliente').value=c.cliente||"";
-  document.getElementById('chkLlevar').checked=!!c.llevar;document.getElementById('selPago').value=c.pago||"Efectivo";
-  const isMesero=userAct&&userAct.role==='mesero',list=document.getElementById('cartList');list.innerHTML="";let sub=0,unids=0;
+  document.getElementById('titCuenta').innerText="🧾 "+mesaAct;
+  document.getElementById('inpCliente').value=c.cliente||"";
+  document.getElementById('chkLlevar').checked=!!c.llevar;
+  document.getElementById('selPago').value=c.pago||"Efectivo";
+  document.getElementById('tipoDesc').value=c.tipoDesc||"monto";
+  document.getElementById('valDesc').value=c.valDesc||"";
+  document.getElementById('motivoDesc').value=c.motivoDesc||"";
+  const isMesero=userAct&&userAct.role==='mesero';
+  document.getElementById('boxDescuento').style.display=isMesero?'none':'block';
+  const list=document.getElementById('cartList');list.innerHTML="";let sub=0,unids=0;
   c.items.forEach((it,idx)=>{
     sub+=it.price*it.qty;unids+=it.qty;const r=document.createElement('div');r.className='c-row';
     const minusBtn=isMesero?'':`<button class="q-btn" onclick="modQty(${idx},-1)">-</button>`;
     r.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center"><strong>${it.name}</strong><div style="display:flex;align-items:center;gap:6px">${minusBtn}<span>${it.qty}</span><button class="q-btn" onclick="modQty(${idx},1)">+</button><strong style="min-width:58px;text-align:right">${money(it.price*it.qty)}</strong></div></div>${it.note?`<div style="font-size:.75rem;color:var(--menta2)">📝 ${it.note}</div>`:''}`;
     list.appendChild(r);
   });
-  const emp=c.llevar?unids*1000:0;
-  document.getElementById('txtSub').innerText=money(sub);document.getElementById('rowEmp').style.display=c.llevar?'flex':'none';
-  document.getElementById('txtEmp').innerText=money(emp);document.getElementById('txtTot').innerText=money(sub+emp);document.getElementById('bCuenta').innerText=unids;
+  const emp=c.llevar?unids*1000:0,desc=calcDescuento(sub,c),tot=Math.max(0,sub+emp-desc);
+  document.getElementById('txtSub').innerText=money(sub);
+  document.getElementById('rowEmp').style.display=c.llevar?'flex':'none';
+  document.getElementById('txtEmp').innerText=money(emp);
+  document.getElementById('rowDesc').style.display=desc>0?'flex':'none';
+  document.getElementById('txtDesc').innerText="-"+money(desc);
+  document.getElementById('txtTot').innerText=money(tot);
+  document.getElementById('bCuenta').innerText=unids;
+  toggleMixto();
 }
 function modQty(idx,d){if(d<0&&userAct&&userAct.role==='mesero')return alert("Solo Cajero o Admin puede restar productos.");state.cuentas[mesaAct].items[idx].qty+=d;if(state.cuentas[mesaAct].items[idx].qty<=0)state.cuentas[mesaAct].items.splice(idx,1);syncSave('cuentas');renderCuenta();renderMesas();}
-function anularMesa(){if(userAct&&userAct.role==='mesero')return alert("Sin permiso.");if(confirm("¿Anular pedido de "+mesaAct+"?")){state.cuentas[mesaAct]={items:[],cliente:"",llevar:mesaAct==="Domicilio",pago:"Efectivo"};syncSave('cuentas');renderCuenta();renderMesas();}}
+function anularMesa(){if(userAct&&userAct.role==='mesero')return alert("Sin permiso.");if(confirm("¿Anular pedido de "+mesaAct+"?")){state.cuentas[mesaAct]={items:[],cliente:"",llevar:mesaAct==="Domicilio",pago:"Efectivo",tipoDesc:"monto",valDesc:0,motivoDesc:""};syncSave('cuentas');renderCuenta();renderMesas();}}
 function comandaCocina(){const c=state.cuentas[mesaAct];if(!c.items||!c.items.length)return alert("Mesa vacía.");let t=`=== COMANDA COCINA ===\n${mesaAct} ${c.cliente?'('+c.cliente+')':''}\n${c.llevar?'PARA LLEVAR':'EN MESA'} | Atiende: ${userAct.name}\n----------------------\n`;c.items.forEach(i=>{t+=`• ${i.qty}x ${i.name}\n${i.note?'  -> '+i.note+'\n':''}`;});lastTicket=t;document.getElementById('tTitle').innerText="👨‍🍳 Comanda Cocina";document.getElementById('tBody').innerText=t;document.getElementById('mTicket').style.display='flex';}
-
-function getTotalMesaActual(){
-  const c=state.cuentas[mesaAct]||{items:[]};
-  const sub=(c.items||[]).reduce((a,b)=>a+(b.price*b.qty),0);
-  const unids=(c.items||[]).reduce((a,b)=>a+b.qty,0);
-  return sub+(c.llevar?unids*1000:0);
-}
-function toggleMixto(){
-  const esMixto=document.getElementById('selPago').value==='Mixto';
-  document.getElementById('boxMixto').style.display=esMixto?'block':'none';
-  if(esMixto)calcMixtoRestante();
-}
+function toggleMixto(){const esMixto=document.getElementById('selPago').value==='Mixto';document.getElementById('boxMixto').style.display=esMixto?'block':'none';if(esMixto)calcMixtoRestante();}
 function calcMixtoRestante(){
   const tot=getTotalMesaActual();
-  const ef=parseInt(document.getElementById('mixEf').value)||0;
-  const tr=parseInt(document.getElementById('mixTr').value)||0;
-  const tj=parseInt(document.getElementById('mixTj').value)||0;
-  const dif=tot-(ef+tr+tj);
-  const el=document.getElementById('mixRestante');
+  const ef=parseInt(document.getElementById('mixEf').value)||0,tr=parseInt(document.getElementById('mixTr').value)||0,tj=parseInt(document.getElementById('mixTj').value)||0;
+  const dif=tot-(ef+tr+tj),el=document.getElementById('mixRestante');
   if(dif===0){el.style.color="var(--ok)";el.innerText="✅ Monto completo";}
   else if(dif>0){el.style.color="var(--busy)";el.innerText="Falta por cubrir: "+money(dif);}
   else{el.style.color="var(--warn)";el.innerText="Sobra (cambio): "+money(Math.abs(dif));}
@@ -505,38 +562,27 @@ function cobrar(){
     sub+=i.price*i.qty;unids+=i.qty;det+=`${i.qty}x ${i.name} ${money(i.price*i.qty)}\n${i.note?'  * '+i.note+'\n':''}`;
     itemsVendidos.push({name:i.name,qty:i.qty,total:i.price*i.qty});
   });
-  const emp=c.llevar?unids*1000:0,tot=sub+emp;
+  const emp=c.llevar?unids*1000:0,desc=calcDescuento(sub,c),tot=Math.max(0,sub+emp-desc);
   let pEf=0,pTr=0,pTj=0,pagoTexto=c.pago;
   if(c.pago==='Mixto'){
-    pEf=parseInt(document.getElementById('mixEf').value)||0;
-    pTr=parseInt(document.getElementById('mixTr').value)||0;
-    pTj=parseInt(document.getElementById('mixTj').value)||0;
+    pEf=parseInt(document.getElementById('mixEf').value)||0;pTr=parseInt(document.getElementById('mixTr').value)||0;pTj=parseInt(document.getElementById('mixTj').value)||0;
     if(pEf+pTr+pTj!==tot)return alert("La suma del pago mixto debe ser exactamente "+money(tot));
-    const partes=[];
-    if(pEf>0)partes.push(`Ef: ${money(pEf)}`);
-    if(pTr>0)partes.push(`Transf: ${money(pTr)}`);
-    if(pTj>0)partes.push(`Tarj: ${money(pTj)}`);
+    const partes=[];if(pEf>0)partes.push(`Ef: ${money(pEf)}`);if(pTr>0)partes.push(`Transf: ${money(pTr)}`);if(pTj>0)partes.push(`Tarj: ${money(pTj)}`);
     pagoTexto="Mixto ("+partes.join(" + ")+")";
-  }else{
-    if(c.pago==="Efectivo")pEf=tot;else if(c.pago==="Tarjeta")pTj=tot;else pTr=tot;
-  }
-  c.items.forEach(i=>{
-    const prod=state.menu.find(p=>p.id===i.prodId);
-    if(prod&&prod.stock!==null&&prod.stock!==undefined)prod.stock=Math.max(0,prod.stock-i.qty);
-  });
+  }else{if(c.pago==="Efectivo")pEf=tot;else if(c.pago==="Tarjeta")pTj=tot;else pTr=tot;}
+  c.items.forEach(i=>{const prod=state.menu.find(p=>p.id===i.prodId);if(prod&&prod.stock!==null&&prod.stock!==undefined)prod.stock=Math.max(0,prod.stock-i.qty);});
   const ahora=new Date(),hora=ahora.toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'}),fecha=hoyISO();
-  const uid="V-"+Date.now();
-  const facId=(isOnline?"F-":"F-OFF-")+String(state.ventas.length+1).padStart(4,'0');
-  const nuevaVenta={uid,id:facId,fecha,hora,mesa:mesaAct,pago:pagoTexto,desglose:{ef:pEf,tr:pTr,tj:pTj},total:tot,cajero:userAct.name,items:itemsVendidos,anulada:false,turnoId:state.caja.apertura};
+  const uid="V-"+Date.now(),facId=(isOnline?"F-":"F-OFF-")+String(state.ventas.length+1).padStart(4,'0');
+  const nuevaVenta={uid,id:facId,fecha,hora,mesa:mesaAct,pago:pagoTexto,desglose:{ef:pEf,tr:pTr,tj:pTj},descuento:desc,motivoDesc:c.motivoDesc||"",total:tot,cajero:userAct.name,items:itemsVendidos,anulada:false,turnoId:state.caja.apertura};
   state.ventas.push(nuevaVenta);
   if(!isOnline){pendingVentas.push(nuevaVenta);localStorage.setItem('fb_pending_ventas',JSON.stringify(pendingVentas));updateConnBadges();}
   syncSave('ventas');syncSave('menu');
-  lastTicket=`==== FRUTA BENDITA ====\nFactura: ${facId} ${!isOnline?'(OFFLINE)':''}\n${fecha} ${hora} | ${mesaAct}\nCajero: ${userAct.name}\nPago: ${pagoTexto}\n-----------------------\n${det}-----------------------\n${c.llevar?'Empaque: '+money(emp)+'\n':''}TOTAL: ${money(tot)}\n¡Gracias por su compra!`;
+  const descLinea=desc>0?`Descuento${c.motivoDesc?' ('+c.motivoDesc+')':''}: -${money(desc)}\n`:'';
+  lastTicket=`==== FRUTA BENDITA ====\nFactura: ${facId} ${!isOnline?'(OFFLINE)':''}\n${fecha} ${hora} | ${mesaAct}\nCajero: ${userAct.name}\nPago: ${pagoTexto}\n-----------------------\n${det}-----------------------\n${c.llevar?'Empaque: '+money(emp)+'\n':''}${descLinea}TOTAL: ${money(tot)}\n¡Gracias por su compra!`;
   document.getElementById('tTitle').innerText=isOnline?"✅ Venta Cobrada":"🟠 Cobrada en Contingencia";
   document.getElementById('tBody').innerText=lastTicket;document.getElementById('mTicket').style.display='flex';
-  ['mixEf','mixTr','mixTj'].forEach(id=>document.getElementById(id).value='');
-  document.getElementById('boxMixto').style.display='none';
-  state.cuentas[mesaAct]={items:[],cliente:"",llevar:mesaAct==="Domicilio",pago:"Efectivo"};
+  ['mixEf','mixTr','mixTj'].forEach(id=>document.getElementById(id).value='');document.getElementById('boxMixto').style.display='none';
+  state.cuentas[mesaAct]={items:[],cliente:"",llevar:mesaAct==="Domicilio",pago:"Efectivo",tipoDesc:"monto",valDesc:0,motivoDesc:""};
   syncSave('cuentas');refreshUI();
 }
 function sumarPagos(lista){
@@ -547,9 +593,19 @@ function sumarPagos(lista){
   });
   return{ef,tr,tj};
 }
-
-
-
+function registrarGasto(){
+  if(!state.caja||!state.caja.abierta)return alert("⚠️ Primero debes abrir la caja para registrar gastos del turno.");
+  const desc=document.getElementById('gastoDesc').value.trim();
+  const monto=parseInt(document.getElementById('gastoMonto').value);
+  const metodo=document.getElementById('gastoMetodo').value;
+  if(!desc||isNaN(monto)||monto<=0)return alert("Ingresa el concepto y un monto válido.");
+  if(!state.gastos)state.gastos=[];
+  const hora=new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'});
+  state.gastos.push({id:"G-"+Date.now(),fecha:hoyISO(),hora,desc,monto,metodo,cajero:userAct.name,turnoId:state.caja.apertura});
+  syncSave('gastos');
+  document.getElementById('gastoDesc').value="";document.getElementById('gastoMonto').value="";
+  renderCaja();
+}
 function abrirCaja(){
   const val=parseInt(document.getElementById('inpBaseCaja').value);if(isNaN(val)||val<0)return alert("Monto inválido.");
   const stamp=hoyISO()+" "+new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'});
@@ -558,23 +614,37 @@ function abrirCaja(){
 function cerrarCuadreCaja(){
   const contado=parseInt(document.getElementById('inpEfectivoContado').value);if(isNaN(contado)||contado<0)return alert("Ingresa el efectivo contado.");
   const vTurno=state.ventas.filter(v=>!v.anulada&&v.turnoId===state.caja.apertura);
-  let ef=0,tr=0,tj=0;vTurno.forEach(v=>{if(v.pago==="Efectivo")ef+=v.total;else if(v.pago==="Tarjeta")tj+=v.total;else tr+=v.total;});
-  const esperadoEf=(state.caja.base||0)+ef,dif=contado-esperadoEf;
+  const gTurno=(state.gastos||[]).filter(g=>g.turnoId===state.caja.apertura);
+  const{ef,tr,tj}=sumarPagos(vTurno);
+  const gEf=gTurno.filter(g=>g.metodo==="Efectivo").reduce((a,b)=>a+b.monto,0);
+  const gTr=gTurno.filter(g=>g.metodo!=="Efectivo").reduce((a,b)=>a+b.monto,0);
+  const esperadoEf=(state.caja.base||0)+ef-gEf,dif=contado-esperadoEf;
   const estadoCuadre=dif===0?"✅ CUADRE EXACTO":(dif>0?`⚠️ SOBRANTE: +${money(dif)}`:`🚨 FALTANTE: ${money(dif)}`);
-  lastTicket=`=== CIERRE Y CUADRE DE CAJA ===\nApertura: ${state.caja.apertura}\nCajero: ${userAct.name}\n-------------------------------\nBase Inicial:      ${money(state.caja.base)}\nVentas Efectivo:   ${money(ef)}\nVentas Transf.:    ${money(tr)}\nVentas Tarjeta:    ${money(tj)}\nTOTAL VENTAS:      ${money(ef+tr+tj)}\n-------------------------------\nEfectivo Esperado: ${money(esperadoEf)}\nEfectivo Contado:  ${money(contado)}\nRESULTADO: ${estadoCuadre}`;
+  lastTicket=`=== CIERRE Y CUADRE DE CAJA ===\nApertura: ${state.caja.apertura}\nCajero: ${userAct.name}\n-------------------------------\nBase Inicial:      ${money(state.caja.base)}\nVentas Efectivo:   ${money(ef)}\nVentas Transf.:    ${money(tr)}\nVentas Tarjeta:    ${money(tj)}\nTOTAL VENTAS:      ${money(ef+tr+tj)}\n-------------------------------\nGastos Efectivo:  -${money(gEf)}\nGastos Transf.:   -${money(gTr)}\n-------------------------------\nEfectivo Esperado: ${money(esperadoEf)}\nEfectivo Contado:  ${money(contado)}\nRESULTADO: ${estadoCuadre}`;
   document.getElementById('tTitle').innerText="🔒 Cierre de Caja";document.getElementById('tBody').innerText=lastTicket;document.getElementById('mTicket').style.display='flex';
   state.caja={abierta:false,base:0,apertura:"",cajero:""};syncSave('caja');renderCaja();
 }
 function renderCaja(){
   const box=document.getElementById('cajaEstadoBox'),isAdmin=userAct&&userAct.role==='admin';
+  const boxG=document.getElementById('boxGastos');
   if(!state.caja||!state.caja.abierta){
     box.innerHTML=`<div style="background:#fff5f5;border:1px solid var(--busy);padding:10px;border-radius:10px"><strong style="color:var(--busy)">🔴 CAJA CERRADA</strong><p style="font-size:.8rem;margin:4px 0">Ingresa la base inicial:</p><input type="number" id="inpBaseCaja" class="inp" placeholder="Monto base (ej. 100000)"><button class="btn-full" style="background:var(--menta2);margin-top:0" onclick="abrirCaja()">🔓 Abrir Caja</button></div>`;
+    if(boxG)boxG.style.display='none';
     document.getElementById('cajaTxt').innerText="Abre caja para iniciar turno.";document.getElementById('facturasTurnoList').innerHTML="";return;
   }
-  const vTurno=state.ventas.filter(v=>v.turnoId===state.caja.apertura);let ef=0,tr=0,tj=0;
-  vTurno.filter(v=>!v.anulada).forEach(v=>{if(v.pago==="Efectivo")ef+=v.total;else if(v.pago==="Tarjeta")tj+=v.total;else tr+=v.total;});
+  if(boxG)boxG.style.display='block';
+  const vTurno=state.ventas.filter(v=>v.turnoId===state.caja.apertura);
+  const gTurno=(state.gastos||[]).filter(g=>g.turnoId===state.caja.apertura);
+  const{ef,tr,tj}=sumarPagos(vTurno.filter(v=>!v.anulada));
+  const gEf=gTurno.filter(g=>g.metodo==="Efectivo").reduce((a,b)=>a+b.monto,0);
+  const gTr=gTurno.filter(g=>g.metodo!=="Efectivo").reduce((a,b)=>a+b.monto,0);
   box.innerHTML=`<div style="background:#e6fffa;border:1px solid var(--ok);padding:10px;border-radius:10px"><strong style="color:var(--menta2)">🟢 CAJA ABIERTA (${state.caja.apertura})</strong><div style="font-size:.82rem;margin:4px 0">Base: <b>${money(state.caja.base)}</b> • Cajero: ${state.caja.cajero}</div><input type="number" id="inpEfectivoContado" class="inp" placeholder="Efectivo contado al cierre ($)" style="margin-top:6px"><button class="btn-full" style="background:var(--busy);margin-top:0" onclick="cerrarCuadreCaja()">🔒 Cerrar Caja y Hacer Cuadre</button></div>`;
-  document.getElementById('cajaTxt').innerText=`Base: ${money(state.caja.base)} | Efectivo: ${money(ef)}\nTransf: ${money(tr)} | Tarjeta: ${money(tj)}\nTOTAL VENTAS TURNO: ${money(ef+tr+tj)}`;
+  document.getElementById('cajaTxt').innerText=`Base: ${money(state.caja.base)} | Ventas Ef: ${money(ef)}\nTransf: ${money(tr)} | Tarjeta: ${money(tj)}\nGastos Ef: -${money(gEf)} | Gastos Transf: -${money(gTr)}\nEFECTIVO EN GAVETA ESPERADO: ${money((state.caja.base||0)+ef-gEf)}`;
+  const gList=document.getElementById('gastosTurnoList');
+  if(gList){
+    gList.innerHTML=gTurno.length?"<b>Salidas registradas en este turno:</b>":"";
+    gTurno.forEach(g=>{gList.innerHTML+=`<div style="display:flex;justify-content:space-between;border-bottom:1px dashed #cbd5e0;padding:3px 0"><span>[${g.hora}] ${g.desc} (${g.metodo})</span><b style="color:var(--busy)">-${money(g.monto)}</b></div>`;});
+  }
   const fList=document.getElementById('facturasTurnoList');fList.innerHTML="<h4>🧾 Facturas del Turno</h4>";
   vTurno.slice().reverse().forEach(v=>{
     const idxGlobal=state.ventas.findIndex(x=>(x.uid&&x.uid===v.uid)||x.id===v.id);
