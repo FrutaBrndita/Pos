@@ -293,17 +293,17 @@ let db = null, cloudOn = false;
 
 function initFirebase() {
   const s1 = document.createElement('script');
-  s1.src = "https://gstatic.com";
+  s1.src = "https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js
   s1.onload = () => {
     const s2 = document.createElement('script');
-    s2.src = "https://gstatic.com";
+    s2.src = "https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js
     s2.onload = () => {
       try {
         const p = "fruta-bendita-pos";
         firebase.initializeApp({
           apiKey: "AIzaSyALEaBO1TfyRhRvT-Ti5fTmu1A1ueYHxoA",
           authDomain: p + ".firebaseapp.com",
-          databaseURL: "https://" + p + "firebaseio.com",
+          databaseURL: "https://" + p + "-defaul-rtdb.firebaseio.com",
           projectId: p,
           storageBucket: p + ".firebasestorage.app",
           messagingSenderId: "108518896450",
