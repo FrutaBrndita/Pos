@@ -4,9 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Fruta Bendita POS Cloud</title>
-<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js>"></script>
+<title>Fruta Bendita POS</title>
 <style>
 :root{--rosa:#F2A2A8;--rosa2:#d96b74;--menta:#8BC4BC;--menta2:#55968d;--crema:#FDF6F0;--txt:#2D3748;--bg:#fff;--gris:#edf2f7;--ok:#38b2ac;--busy:#e53e3e}
 *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
@@ -63,7 +61,7 @@ header{background:var(--menta);color:#fff;padding:10px 14px;display:flex;justify
   <div class="login-card">
     <div style="font-size:2rem">🍨</div>
     <h2 style="color:var(--rosa2)">FRUTA BENDITA</h2>
-    <p id="cloudStatus" style="font-size:.75rem;color:#38b2ac;font-weight:700;margin-top:2px">🟢 Conectando a Firebase...</p>
+    <p id="cloudStatus" style="font-size:.75rem;color:#718096;font-weight:700;margin-top:2px">Conectando...</p>
     <div class="pin-dots" id="pinDots"><span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span></div>
     <p id="loginErr" style="color:var(--busy);font-size:.8rem;height:16px;font-weight:700"></p>
     <div class="keypad">
@@ -210,20 +208,6 @@ header{background:var(--menta);color:#fff;padding:10px 14px;display:flex;justify
 </div>
 
 <script>
-const proj = "fruta-bendita-pos";
-const firebaseConfig = {
-  apiKey: "AIzaSyALEaBO1TfyRhRvT-Ti5fTmu1A1ueYHxoA",
-  authDomain: proj + ".firebaseapp.com",
-  databaseURL: "https://" + proj + "firebaseio.com",
-  projectId: proj,
-  storageBucket: proj + ".firebasestorage.app",
-  messagingSenderId: "108518896450",
-  appId: "1:108518896450:web:b55956a06e7102fe430edb"
-};
-
-firebase.initializeApp(firebaseConfig);
-const db = firebase.database();
-
 const defaultUsers = [
   { id: "u1", name: "Administrador", role: "admin", pin: "1234" },
   { id: "u2", name: "Cajero", role: "cajero", pin: "2222" },
@@ -297,38 +281,70 @@ const optsMap = {
 const mesasList = ["Mesa 1","Mesa 2","Mesa 3","Mesa 4","Mesa 5","Mesa 6","Mesa 7","Mesa 8","Mesa 9","Mesa 10","Mesa 11","Mesa 12","Mesa 13","Mesa 14","Barra","Domicilio"];
 
 let state = {
-  users: defaultUsers,
-  menu: defaultMenu,
-  cuentas: {},
-  ventas: []
+  users: JSON.parse(localStorage.getItem('fb_users')) || defaultUsers,
+  menu: JSON.parse(localStorage.getItem('fb_menu')) || defaultMenu,
+  cuentas: JSON.parse(localStorage.getItem('fb_cuentas')) || {},
+  ventas: JSON.parse(localStorage.getItem('fb_ventas')) || []
 };
 
-mesasList.forEach(m => { state.cuentas[m] = { items:[], cliente:"", llevar: m==="Domicilio", pago:"Efectivo" }; });
+mesasList.forEach(m => { if(!state.cuentas[m]) state.cuentas[m] = { items:[], cliente:"", llevar: m==="Domicilio", pago:"Efectivo" }; });
 
-function syncSave(key) {
-  db.ref('frutabendita/' + key).set(state[key]);
+let db = null, cloudOn = false;
+
+function initFirebase() {
+  const s1 = document.createElement('script');
+  s1.src = "https://gstatic.com";
+  s1.onload = () => {
+    const s2 = document.createElement('script');
+    s2.src = "https://gstatic.com";
+    s2.onload = () => {
+      try {
+        const p = "fruta-bendita-pos";
+        firebase.initializeApp({
+          apiKey: "AIzaSyALEaBO1TfyRhRvT-Ti5fTmu1A1ueYHxoA",
+          authDomain: p + ".firebaseapp.com",
+          databaseURL: "https://" + p + "firebaseio.com",
+          projectId: p,
+          storageBucket: p + ".firebasestorage.app",
+          messagingSenderId: "108518896450",
+          appId: "1:108518896450:web:b55956a06e7102fe430edb"
+        });
+        db = firebase.database();
+        cloudOn = true;
+        db.ref('frutabendita').on('value', snap => {
+          document.getElementById('cloudStatus').innerText = "🟢 Nube Firebase conectada";
+          document.getElementById('cloudStatus').style.color = "#38b2ac";
+          document.getElementById('syncBadge').innerText = "☁️ En vivo";
+          const val = snap.val();
+          if (!val) {
+            db.ref('frutabendita').set(state);
+          } else {
+            state.users = val.users || defaultUsers;
+            state.menu = val.menu || defaultMenu;
+            state.ventas = val.ventas || [];
+            state.cuentas = val.cuentas || {};
+            mesasList.forEach(m => {
+              if (!state.cuentas[m]) state.cuentas[m] = { items:[], cliente:"", llevar: m==="Domicilio", pago:"Efectivo" };
+              if (!state.cuentas[m].items) state.cuentas[m].items = [];
+            });
+            refreshUI();
+          }
+        }, err => {
+          document.getElementById('cloudStatus').innerText = "🟡 Modo local (revisa reglas)";
+        });
+      } catch(e) {
+        document.getElementById('cloudStatus').innerText = "🟡 Modo local";
+      }
+    };
+    document.head.appendChild(s2);
+  };
+  document.head.appendChild(s1);
 }
 
-db.ref('frutabendita').on('value', snap => {
-  document.getElementById('cloudStatus').innerText = "🟢 Nube Firebase conectada";
-  const val = snap.val();
-  if (!val) {
-    db.ref('frutabendita').set(state);
-  } else {
-    state.users = val.users || defaultUsers;
-    state.menu = val.menu || defaultMenu;
-    state.ventas = val.ventas || [];
-    state.cuentas = val.cuentas || {};
-    mesasList.forEach(m => {
-      if (!state.cuentas[m]) state.cuentas[m] = { items:[], cliente:"", llevar: m==="Domicilio", pago:"Efectivo" };
-      if (!state.cuentas[m].items) state.cuentas[m].items = [];
-    });
-    refreshUI();
-  }
-}, err => {
-  document.getElementById('cloudStatus').innerText = "🔴 Error permisos Firebase";
-  document.getElementById('cloudStatus').style.color = "#e53e3e";
-});
+function syncSave(key) {
+  localStorage.setItem('fb_' + key, JSON.stringify(state[key]));
+  if (cloudOn && db) db.ref('frutabendita/' + key).set(state[key]);
+}
 
 let userAct = null, pinBuf = "", mesaAct = "Mesa 1", catAct = "Todas", tmpItem = null, tmpChips = [], lastTicket = "";
 
@@ -445,7 +461,7 @@ function confirmCustom(){
 function addItem(it, nota){
   if(!state.cuentas[mesaAct].items) state.cuentas[mesaAct].items = [];
   state.cuentas[mesaAct].items.push({ prodId: it.id, name: it.name, price: it.price, qty: 1, note: nota, mesero: userAct?userAct.name:'' });
-  syncSave('cuentas');
+  syncSave('cuentas'); renderCuenta(); renderMesas();
 }
 
 function saveMeta(){
@@ -453,7 +469,7 @@ function saveMeta(){
   c.cliente = document.getElementById('inpCliente').value;
   c.llevar = document.getElementById('chkLlevar').checked;
   c.pago = document.getElementById('selPago').value;
-  syncSave('cuentas');
+  syncSave('cuentas'); renderMesas();
 }
 
 function renderCuenta(){
@@ -489,13 +505,13 @@ function renderCuenta(){
 function modQty(idx, d){
   state.cuentas[mesaAct].items[idx].qty += d;
   if(state.cuentas[mesaAct].items[idx].qty <= 0) state.cuentas[mesaAct].items.splice(idx,1);
-  syncSave('cuentas');
+  syncSave('cuentas'); renderCuenta(); renderMesas();
 }
 
 function anularMesa(){
   if(confirm("¿Anular pedido de " + mesaAct + "?")){
     state.cuentas[mesaAct] = { items:[], cliente:"", llevar: mesaAct==="Domicilio", pago:"Efectivo" };
-    syncSave('cuentas');
+    syncSave('cuentas'); renderCuenta(); renderMesas();
   }
 }
 
@@ -532,7 +548,7 @@ function cobrar(){
   document.getElementById('mTicket').style.display = 'flex';
 
   state.cuentas[mesaAct] = { items:[], cliente:"", llevar: mesaAct==="Domicilio", pago:"Efectivo" };
-  syncSave('cuentas');
+  syncSave('cuentas'); refreshUI();
 }
 
 function renderCaja(){
@@ -547,7 +563,7 @@ function renderCaja(){
 }
 
 function resetCaja(){
-  if(confirm("¿Cerrar turno y reiniciar caja a $0?")){ state.ventas = []; syncSave('ventas'); }
+  if(confirm("¿Cerrar turno y reiniciar caja a $0?")){ state.ventas = []; syncSave('ventas'); renderCaja(); }
 }
 
 function addProduct(){
@@ -557,9 +573,9 @@ function addProduct(){
   const stVal = document.getElementById('newStock').value.trim();
   if(!cat || !name || isNaN(price)) return alert("Completa categoría, nombre y precio.");
   state.menu.push({ id: "p"+Date.now(), cat, name, price, stock: stVal==="" ? null : parseInt(stVal) });
-  syncSave('menu');
+  syncSave('menu'); refreshUI();
   document.getElementById('newName').value=""; document.getElementById('newPrice').value=""; document.getElementById('newStock').value="";
-  alert("✅ Producto agregado en todos los dispositivos");
+  alert("✅ Producto agregado");
 }
 
 function renderInv(){
@@ -577,9 +593,9 @@ function renderInv(){
 function updProd(idx, field, val){
   if(field==='price') state.menu[idx].price = parseInt(val)||0;
   if(field==='stock') state.menu[idx].stock = val==="" ? null : parseInt(val);
-  syncSave('menu');
+  syncSave('menu'); refreshUI();
 }
-function delProd(idx){ if(confirm("¿Eliminar producto?")){ state.menu.splice(idx,1); syncSave('menu'); } }
+function delProd(idx){ if(confirm("¿Eliminar producto?")){ state.menu.splice(idx,1); syncSave('menu'); refreshUI(); } }
 
 function addUser(){
   const name = document.getElementById('empName').value.trim();
@@ -588,7 +604,7 @@ function addUser(){
   if(!name || pin.length!==4) return alert("Ingresa nombre y un PIN de 4 dígitos.");
   if(state.users.some(u=>u.pin===pin)) return alert("Ese PIN ya está en uso.");
   state.users.push({ id:"u"+Date.now(), name, role, pin });
-  syncSave('users');
+  syncSave('users'); renderTeam();
   document.getElementById('empName').value=""; document.getElementById('empPin').value="";
 }
 function renderTeam(){
@@ -601,10 +617,12 @@ function renderTeam(){
     cont.appendChild(r);
   });
 }
-function delUser(idx){ state.users.splice(idx,1); syncSave('users'); }
+function delUser(idx){ state.users.splice(idx,1); syncSave('users'); renderTeam(); }
 
 function waTicket(){ window.open("https://wa.me" + encodeURIComponent(lastTicket), "_blank"); }
+
 refreshUI();
+initFirebase();
 </script>
 </body>
 </html>
