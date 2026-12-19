@@ -429,7 +429,22 @@ function renderMenu(){
   });
 }
 function confirmCustom(){const ex=document.getElementById('cNote').value.trim();let n=tmpChips.join(", ");if(ex)n=n?`${n} (${ex})`:ex;addItem(tmpItem,n);document.getElementById('mCustom').style.display='none';}
-function addItem(it,nota){if(!state.cuentas[mesaAct].items)state.cuentas[mesaAct].items=[];state.cuentas[mesaAct].items.push({prodId:it.id,name:it.name,price:it.price,qty:1,note:nota,mesero:userAct?userAct.name:''});syncSave('cuentas');renderCuenta();renderMesas();}
+function addItem(it,nota){
+  if(!state.cuentas[mesaAct].items) state.cuentas[mesaAct].items=[];
+  const items = state.cuentas[mesaAct].items;
+  const totalEnMesa = items.filter(x => x.prodId === it.id).reduce((a, b) => a + b.qty, 0);
+  if(it.stock !== null && it.stock !== undefined && totalEnMesa + 1 > it.stock){
+    return alert("No hay más stock disponible de este producto (" + it.stock + " disp.).");
+  }
+  const existente = items.find(x => x.prodId === it.id && (x.note || "") === (nota || ""));
+  if(existente){
+    existente.qty += 1;
+  } else {
+    items.push({prodId:it.id, name:it.name, price:it.price, qty:1, note:nota, mesero:userAct?userAct.name:''});
+  }
+  syncSave('cuentas'); renderCuenta(); renderMesas();
+}
+
 function saveMeta(){const c=state.cuentas[mesaAct];c.cliente=document.getElementById('inpCliente').value;c.llevar=document.getElementById('chkLlevar').checked;c.pago=document.getElementById('selPago').value;syncSave('cuentas');renderMesas();}
 function renderCuenta(){
   const c=state.cuentas[mesaAct]||{items:[]};if(!c.items)c.items=[];
