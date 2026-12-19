@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Fruta Bendita POS</title>
 <style>
-:root{--rosa:#F2A2A8;--rosa2:#d96b74;--menta:#8BC4BC;--menta2:#55968d;--crema:#FDF6F0;--txt:#2D3748;--gris:#edf2f7;--ok:#38b2ac;--busy:#e53e3e}
+:root{--rosa:#F2A2A8;--rosa2:#d96b74;--menta:#8BC4BC;--menta2:#55968d;--crema:#FDF6F0;--txt:#2D3748;--gris:#edf2f7;--ok:#38b2ac;--busy:#e53e3e;--warn:#dd6b20}
 *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
 body{background:var(--crema);color:var(--txt);display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 #loginScreen{position:fixed;inset:0;background:linear-gradient(160deg,var(--menta),var(--menta2));z-index:2000;display:flex;justify-content:center;align-items:center;padding:16px}
@@ -19,6 +19,7 @@ body{background:var(--crema);color:var(--txt);display:flex;flex-direction:column
 .key-btn:active{background:var(--menta);color:#fff}
 header{background:var(--menta);color:#fff;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;flex-shrink:0}
 .badge{background:rgba(255,255,255,.25);padding:3px 9px;border-radius:12px;font-size:.75rem;font-weight:700;display:inline-block}
+.badge.offline{background:var(--warn);color:#fff}
 .btn-top{background:#fff;color:var(--rosa2);border:none;padding:6px 10px;border-radius:8px;font-weight:700;font-size:.8rem;cursor:pointer}
 .main{flex:1;overflow-y:auto;padding:12px;padding-bottom:80px}
 .view{display:none}.view.active{display:block}
@@ -81,7 +82,7 @@ header{background:var(--menta);color:#fff;padding:10px 14px;display:flex;justify
   <div>
     <strong>🍨 FRUTA BENDITA</strong><br>
     <span class="badge" id="userBadge">--</span>
-    <span class="badge" id="syncBadge">☁️ Local</span>
+    <span class="badge" id="syncBadge">☁️ Conectando</span>
   </div>
   <button class="btn-top" onclick="logout()">🔒 Salir</button>
 </header>
@@ -149,14 +150,15 @@ header{background:var(--menta);color:#fff;padding:10px 14px;display:flex;justify
     <div id="subRep" class="admin-sub" style="display:none">
       <div class="box">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-          <h3>📈 Ventas y Rotación</h3>
+          <h3>📈 Ventas y Balance</h3>
           <select id="repPeriodo" onchange="renderReportes()" style="padding:6px;border-radius:8px;border:1px solid #cbd5e0;font-weight:700">
             <option value="dia">Hoy (Día)</option>
             <option value="mes">Este Mes</option>
             <option value="anio">Este Año</option>
           </select>
         </div>
-        <div id="repResumen" style="background:var(--crema);padding:10px;border-radius:10px;font-weight:700;margin-bottom:10px"></div>
+        <div id="repResumen" style="background:var(--crema);padding:10px;border-radius:10px;font-weight:700;margin-bottom:8px"></div>
+        <button class="btn-full" style="background:#2b6cb0;margin-top:0;margin-bottom:12px" onclick="descargarBalanceCSV()">📥 Descargar Balance Excel (.csv)</button>
         <h4>📊 Gráfico de Ventas</h4>
         <div id="repGrafico" style="margin-bottom:14px"></div>
         <h4>🏆 Top Productos Más Vendidos</h4>
@@ -231,567 +233,350 @@ header{background:var(--menta);color:#fff;padding:10px 14px;display:flex;justify
 </div>
 
 <script>
-const defaultUsers = [
-  { id: "u1", name: "Administrador", role: "admin", pin: "5647" },
-  { id: "u2", name: "Cajero", role: "cajero", pin: "2222" },
-  { id: "u3", name: "Mesero 1", role: "mesero", pin: "3333" }
+const defaultUsers=[{id:"u1",name:"Administrador",role:"admin",pin:"5647"},{id:"u2",name:"Cajero",role:"cajero",pin:"2222"},{id:"u3",name:"Mesero 1",role:"mesero",pin:"3333"}];
+const defaultMenu=[
+  {id:"p1",cat:"Tardeo",name:"Bit (1 und)",price:1200,stock:null},{id:"p2",cat:"Tardeo",name:"Combo 3 Bits",price:3000,stock:null},
+  {id:"p3",cat:"Tardeo",name:"Pastel",price:6000,stock:20,opt:"pastel"},{id:"p4",cat:"Tardeo",name:"Cuchareable",price:10000,stock:15},
+  {id:"p5",cat:"Waffles",name:"Waffle Croissant",price:19000,stock:null,opt:"waffles"},{id:"p6",cat:"Waffles",name:"Waffle Pandebono",price:19000,stock:null,opt:"waffles"},
+  {id:"p7",cat:"Merengón",name:"Merengón Sencillo",price:11000,stock:null,opt:"merengon"},{id:"p8",cat:"Merengón",name:"Merengón 2 Frutas",price:14000,stock:null,opt:"merengon"},
+  {id:"p9",cat:"Merengón",name:"Merengón con Helado",price:16000,stock:null,opt:"merengon"},{id:"p10",cat:"Merengón",name:"Merengón Doble",price:20000,stock:null,opt:"merengon"},
+  {id:"p11",cat:"Frutas Crema",name:"9 Onz con Crema",price:11000,stock:null,opt:"merengon"},{id:"p12",cat:"Frutas Crema",name:"12 Onz con Helado",price:14000,stock:null,opt:"merengon"},
+  {id:"p13",cat:"Frutas Crema",name:"14 Onz Queso y Helado",price:16000,stock:null,opt:"merengon"},{id:"p14",cat:"Frutas Crema",name:"14 Onz Brownie y Helado",price:19000,stock:12,opt:"merengon"},
+  {id:"p15",cat:"Especial",name:"Banana Split",price:14000,stock:null,opt:"helados"},{id:"p16",cat:"Especial",name:"Banana Split con Queso",price:17000,stock:null,opt:"helados"},
+  {id:"p17",cat:"Especial",name:"Brownie con Helado",price:14000,stock:15,opt:"helados"},
+  {id:"p18",cat:"Ensaladas",name:"Ensalada Pequeña",price:10000,stock:null},{id:"p19",cat:"Ensaladas",name:"Ensalada Mediana",price:14000,stock:null},{id:"p20",cat:"Ensaladas",name:"Ensalada Grande",price:20000,stock:null},
+  {id:"p21",cat:"Copas",name:"Copa Quilichao",price:12000,stock:null,opt:"helados"},{id:"p22",cat:"Copas",name:"Copa Mucura",price:18000,stock:null,opt:"helados"},
+  {id:"p23",cat:"Copas",name:"Copa Nuquí",price:18000,stock:null,opt:"helados"},{id:"p24",cat:"Copas",name:"Copa Tolú",price:18000,stock:null,opt:"helados"},
+  {id:"p25",cat:"Granizados",name:"Mangorita",price:9000,stock:null},{id:"p26",cat:"Granizados",name:"Maranguya",price:9000,stock:null},
+  {id:"p27",cat:"Granizados",name:"Mango Biche",price:9000,stock:null},{id:"p28",cat:"Granizados",name:"Lulango",price:9000,stock:null},{id:"p29",cat:"Granizados",name:"Granizado de Café",price:10000,stock:null},
+  {id:"p30",cat:"Chola'o",name:"Chola'o Fruta",price:9000,stock:null},{id:"p31",cat:"Chola'o",name:"Chola'o Ácido",price:12000,stock:null},
+  {id:"p32",cat:"Infantil",name:"Búho de Helado",price:9000,stock:null,opt:"helados"},{id:"p33",cat:"Infantil",name:"Canasta de Waffle",price:10000,stock:null,opt:"waffles"},
+  {id:"p34",cat:"Infantil",name:"Osito de Helado",price:10000,stock:null,opt:"helados"},{id:"p35",cat:"Infantil",name:"Araña de Helado",price:10000,stock:null,opt:"helados"},
+  {id:"p36",cat:"Bebidas",name:"Malteadas",price:13000,stock:null,opt:"helados"},{id:"p37",cat:"Bebidas",name:"Limonada de Coco",price:10000,stock:null},
+  {id:"p38",cat:"Bebidas",name:"Limonada Cerezada",price:10000,stock:null},{id:"p39",cat:"Bebidas",name:"Lulada",price:10000,stock:null},
+  {id:"p40",cat:"Bebidas",name:"Limonada Natural",price:6000,stock:null},{id:"p41",cat:"Bebidas",name:"Jugo en Leche",price:7000,stock:null,opt:"jugosLeche"},{id:"p42",cat:"Bebidas",name:"Jugo en Agua",price:6000,stock:null,opt:"jugosAgua"},
+  {id:"p43",cat:"Helados",name:"1 Bola de Helado",price:4500,stock:null,opt:"helados"},{id:"p44",cat:"Helados",name:"2 Bolas de Helado",price:8500,stock:null,opt:"helados"},{id:"p45",cat:"Helados",name:"3 Bolas de Helado",price:12000,stock:null,opt:"helados"},
+  {id:"p46",cat:"Adicionales",name:"Adic. Lecherita",price:800,stock:null},{id:"p47",cat:"Adicionales",name:"Adic. Chocolate / Nutella",price:1500,stock:null},
+  {id:"p48",cat:"Adicionales",name:"Adic. Fresa / Mango",price:2000,stock:null},{id:"p49",cat:"Adicionales",name:"Adic. Kiwi/Durazno/Guanábana",price:3000,stock:null},
+  {id:"p50",cat:"Adicionales",name:"Adic. Queso / Chantilly",price:3000,stock:null},{id:"p51",cat:"Adicionales",name:"Botella de Agua",price:2000,stock:30},{id:"p52",cat:"Adicionales",name:"Bebida Light",price:3500,stock:24}
 ];
+const optsMap={waffles:["Fresa","Mango","Banano","Durazno","Kiwi","Arequipe","Nutella","Lecherita","Chocolate","Helado Vainilla","Helado Fresa"],merengon:["Fresa","Mango","Guanábana","Durazno","Kiwi","Mora","Maracuyá","Arequipe","Lecherita"],helados:["Vainilla","Fresa","Chocolate","Ron Pasas","Chicle","Maracuyá","Arequipe","En Vaso","En Cono"],jugosLeche:["Arazá","Guanábana","Mora","Fresa","Mango"],jugosAgua:["Lulo-Limón","Fresa-Sandía-Limón","Frutos Amarillos","Frutos Rojos","Maracuyá","Mora"],pastel:["Carne Verdura","Pollo Verdura","Jamón y Queso"]};
+const mesasList=["Mesa 1","Mesa 2","Mesa 3","Mesa 4","Mesa 5","Mesa 6","Mesa 7","Mesa 8","Mesa 9","Mesa 10","Mesa 11","Mesa 12","Mesa 13","Mesa 14","Barra","Domicilio"];
 
-const defaultMenu = [
-  { id:"p1", cat:"Tardeo", name:"Bit (1 und)", price:1200, stock:null },
-  { id:"p2", cat:"Tardeo", name:"Combo 3 Bits", price:3000, stock:null },
-  { id:"p3", cat:"Tardeo", name:"Pastel", price:6000, stock:20, opt:"pastel" },
-  { id:"p4", cat:"Tardeo", name:"Cuchareable", price:10000, stock:15 },
-  { id:"p5", cat:"Waffles", name:"Waffle Croissant", price:19000, stock:null, opt:"waffles" },
-  { id:"p6", cat:"Waffles", name:"Waffle Pandebono", price:19000, stock:null, opt:"waffles" },
-  { id:"p7", cat:"Merengón", name:"Merengón Sencillo", price:11000, stock:null, opt:"merengon" },
-  { id:"p8", cat:"Merengón", name:"Merengón 2 Frutas", price:14000, stock:null, opt:"merengon" },
-  { id:"p9", cat:"Merengón", name:"Merengón con Helado", price:16000, stock:null, opt:"merengon" },
-  { id:"p10", cat:"Merengón", name:"Merengón Doble", price:20000, stock:null, opt:"merengon" },
-  { id:"p11", cat:"Frutas Crema", name:"9 Onz con Crema", price:11000, stock:null, opt:"merengon" },
-  { id:"p12", cat:"Frutas Crema", name:"12 Onz con Helado", price:14000, stock:null, opt:"merengon" },
-  { id:"p13", cat:"Frutas Crema", name:"14 Onz Queso y Helado", price:16000, stock:null, opt:"merengon" },
-  { id:"p14", cat:"Frutas Crema", name:"14 Onz Brownie y Helado", price:19000, stock:12, opt:"merengon" },
-  { id:"p15", cat:"Especial", name:"Banana Split", price:14000, stock:null, opt:"helados" },
-  { id:"p16", cat:"Especial", name:"Banana Split con Queso", price:17000, stock:null, opt:"helados" },
-  { id:"p17", cat:"Especial", name:"Brownie con Helado", price:14000, stock:15, opt:"helados" },
-  { id:"p18", cat:"Ensaladas", name:"Ensalada Pequeña", price:10000, stock:null },
-  { id:"p19", cat:"Ensaladas", name:"Ensalada Mediana", price:14000, stock:null },
-  { id:"p20", cat:"Ensaladas", name:"Ensalada Grande", price:20000, stock:null },
-  { id:"p21", cat:"Copas", name:"Copa Quilichao", price:12000, stock:null, opt:"helados" },
-  { id:"p22", cat:"Copas", name:"Copa Mucura", price:18000, stock:null, opt:"helados" },
-  { id:"p23", cat:"Copas", name:"Copa Nuquí", price:18000, stock:null, opt:"helados" },
-  { id:"p24", cat:"Copas", name:"Copa Tolú", price:18000, stock:null, opt:"helados" },
-  { id:"p25", cat:"Granizados", name:"Mangorita", price:9000, stock:null },
-  { id:"p26", cat:"Granizados", name:"Maranguya", price:9000, stock:null },
-  { id:"p27", cat:"Granizados", name:"Mango Biche", price:9000, stock:null },
-  { id:"p28", cat:"Granizados", name:"Lulango", price:9000, stock:null },
-  { id:"p29", cat:"Granizados", name:"Granizado de Café", price:10000, stock:null },
-  { id:"p30", cat:"Chola'o", name:"Chola'o Fruta", price:9000, stock:null },
-  { id:"p31", cat:"Chola'o", name:"Chola'o Ácido", price:12000, stock:null },
-  { id:"p32", cat:"Infantil", name:"Búho de Helado", price:9000, stock:null, opt:"helados" },
-  { id:"p33", cat:"Infantil", name:"Canasta de Waffle", price:10000, stock:null, opt:"waffles" },
-  { id:"p34", cat:"Infantil", name:"Osito de Helado", price:10000, stock:null, opt:"helados" },
-  { id:"p35", cat:"Infantil", name:"Araña de Helado", price:10000, stock:null, opt:"helados" },
-  { id:"p36", cat:"Bebidas", name:"Malteadas", price:13000, stock:null, opt:"helados" },
-  { id:"p37", cat:"Bebidas", name:"Limonada de Coco", price:10000, stock:null },
-  { id:"p38", cat:"Bebidas", name:"Limonada Cerezada", price:10000, stock:null },
-  { id:"p39", cat:"Bebidas", name:"Lulada", price:10000, stock:null },
-  { id:"p40", cat:"Bebidas", name:"Limonada Natural", price:6000, stock:null },
-  { id:"p41", cat:"Bebidas", name:"Jugo en Leche", price:7000, stock:null, opt:"jugosLeche" },
-  { id:"p42", cat:"Bebidas", name:"Jugo en Agua", price:6000, stock:null, opt:"jugosAgua" },
-  { id:"p43", cat:"Helados", name:"1 Bola de Helado", price:4500, stock:null, opt:"helados" },
-  { id:"p44", cat:"Helados", name:"2 Bolas de Helado", price:8500, stock:null, opt:"helados" },
-  { id:"p45", cat:"Helados", name:"3 Bolas de Helado", price:12000, stock:null, opt:"helados" },
-  { id:"p46", cat:"Adicionales", name:"Adic. Lecherita", price:800, stock:null },
-  { id:"p47", cat:"Adicionales", name:"Adic. Chocolate / Nutella", price:1500, stock:null },
-  { id:"p48", cat:"Adicionales", name:"Adic. Fresa / Mango", price:2000, stock:null },
-  { id:"p49", cat:"Adicionales", name:"Adic. Kiwi/Durazno/Guanábana", price:3000, stock:null },
-  { id:"p50", cat:"Adicionales", name:"Adic. Queso / Chantilly", price:3000, stock:null },
-  { id:"p51", cat:"Adicionales", name:"Botella de Agua", price:2000, stock:30 },
-  { id:"p52", cat:"Adicionales", name:"Bebida Light", price:3500, stock:24 }
-];
-
-const optsMap = {
-  waffles:["Fresa","Mango","Banano","Durazno","Kiwi","Arequipe","Nutella","Lecherita","Chocolate","Helado Vainilla","Helado Fresa"],
-  merengon:["Fresa","Mango","Guanábana","Durazno","Kiwi","Mora","Maracuyá","Arequipe","Lecherita"],
-  helados:["Vainilla","Fresa","Chocolate","Ron Pasas","Chicle","Maracuyá","Arequipe","En Vaso","En Cono"],
-  jugosLeche:["Arazá","Guanábana","Mora","Fresa","Mango"],
-  jugosAgua:["Lulo-Limón","Fresa-Sandía-Limón","Frutos Amarillos","Frutos Rojos","Maracuyá","Mora"],
-  pastel:["Carne Verdura","Pollo Verdura","Jamón y Queso"]
+let state={
+  users:JSON.parse(localStorage.getItem('fb_users'))||defaultUsers,
+  menu:JSON.parse(localStorage.getItem('fb_menu'))||defaultMenu,
+  cuentas:JSON.parse(localStorage.getItem('fb_cuentas'))||{},
+  ventas:JSON.parse(localStorage.getItem('fb_ventas'))||[],
+  caja:JSON.parse(localStorage.getItem('fb_caja'))||{abierta:false,base:0,apertura:"",cajero:""}
 };
+let pendingVentas=JSON.parse(localStorage.getItem('fb_pending_ventas'))||[];
+mesasList.forEach(m=>{if(!state.cuentas[m])state.cuentas[m]={items:[],cliente:"",llevar:m==="Domicilio",pago:"Efectivo"};});
 
-const mesasList = ["Mesa 1","Mesa 2","Mesa 3","Mesa 4","Mesa 5","Mesa 6","Mesa 7","Mesa 8","Mesa 9","Mesa 10","Mesa 11","Mesa 12","Mesa 13","Mesa 14","Barra","Domicilio"];
+let db=null,isOnline=false;
+function updateConnBadges(){
+  const sb=document.getElementById('syncBadge'),cs=document.getElementById('cloudStatus');
+  if(isOnline){
+    sb.className="badge";sb.innerText="🟢 En vivo";
+    cs.innerText="🟢 Nube Firebase conectada";cs.style.color="#38b2ac";
+  }else{
+    sb.className="badge offline";sb.innerText=`🟠 Contingencia (${pendingVentas.length} pend.)`;
+    cs.innerText="🟠 Modo Contingencia (Sin internet)";cs.style.color="#dd6b20";
+  }
+}
 
-let state = {
-  users: JSON.parse(localStorage.getItem('fb_users')) || defaultUsers,
-  menu: JSON.parse(localStorage.getItem('fb_menu')) || defaultMenu,
-  cuentas: JSON.parse(localStorage.getItem('fb_cuentas')) || {},
-  ventas: JSON.parse(localStorage.getItem('fb_ventas')) || [],
-  caja: JSON.parse(localStorage.getItem('fb_caja')) || { abierta: false, base: 0, apertura: "", cajero: "" }
-};
+function flushOfflineQueue(){
+  if(!isOnline||!db||!pendingVentas.length)return;
+  db.ref('frutabendita/ventas').once('value',snap=>{
+    const cloudVentas=snap.val()||[];
+    const idsExistentes=new Set(cloudVentas.map(v=>v.uid||v.id));
+    const nuevas=pendingVentas.filter(pv=>!idsExistentes.has(pv.uid));
+    const combinadas=[...cloudVentas,...nuevas];
+    db.ref('frutabendita/ventas').set(combinadas,()=>{
+      pendingVentas=[];
+      localStorage.setItem('fb_pending_ventas',"[]");
+      state.ventas=combinadas;
+      localStorage.setItem('fb_ventas',JSON.stringify(combinadas));
+      updateConnBadges();refreshUI();
+    });
+  });
+}
 
-mesasList.forEach(m => { if(!state.cuentas[m]) state.cuentas[m] = { items:[], cliente:"", llevar: m==="Domicilio", pago:"Efectivo" }; });
-
-let db = null, cloudOn = false;
-
-function initFirebase() {
-  const host = ["www", "gstatic", "com"].join(".");
-  const base = "https://" + host + "/firebasejs/10.7.1/";
-  const s1 = document.createElement('script');
-  s1.src = base + "firebase-app-compat.js";
-  s1.onload = () => {
-    const s2 = document.createElement('script');
-    s2.src = base + "firebase-database-compat.js";
-    s2.onload = () => {
-      try {
-        const p = "fruta-bendita-pos";
-        const dbUrl = "https://" + p + "-default-rtdb." + ["firebaseio", "com"].join(".");
-        firebase.initializeApp({
-          apiKey: "AIzaSyALEaBO1TfyRhRvT-Ti5fTmu1A1ueYHxoA",
-          authDomain: p + ".firebaseapp.com",
-          databaseURL: dbUrl,
-          projectId: p,
-          storageBucket: p + ".firebasestorage.app",
-          messagingSenderId: "108518896450",
-          appId: "1:108518896450:web:b55956a06e7102fe430edb"
+function initFirebase(){
+  const host=["www","gstatic","com"].join(".");
+  const base="https://"+host+"/firebasejs/10.7.1/";
+  const s1=document.createElement('script');s1.src=base+"firebase-app-compat.js";
+  s1.onload=()=>{
+    const s2=document.createElement('script');s2.src=base+"firebase-database-compat.js";
+    s2.onload=()=>{
+      try{
+        const p="fruta-bendita-pos";
+        const dbUrl="https://"+p+"-default-rtdb."+["firebaseio","com"].join(".");
+        firebase.initializeApp({apiKey:"AIzaSyALEaBO1TfyRhRvT-Ti5fTmu1A1ueYHxoA",authDomain:p+".firebaseapp.com",databaseURL:dbUrl,projectId:p,storageBucket:p+".firebasestorage.app",messagingSenderId:"108518896450",appId:"1:108518896450:web:b55956a06e7102fe430edb"});
+        db=firebase.database();
+        db.ref('.info/connected').on('value',s=>{
+          isOnline=!!s.val();updateConnBadges();
+          if(isOnline)flushOfflineQueue();
         });
-        db = firebase.database();
-        cloudOn = true;
-        db.ref('frutabendita').on('value', snap => {
-          document.getElementById('cloudStatus').innerText = "🟢 Nube Firebase conectada";
-          document.getElementById('cloudStatus').style.color = "#38b2ac";
-          document.getElementById('syncBadge').innerText = "☁️ En vivo";
-          const val = snap.val();
-          if (!val) {
-            db.ref('frutabendita').set(state);
-          } else {
-            state.users = val.users || defaultUsers;
-            const adm = state.users.find(u => u.id === "u1");
-            if (adm && adm.pin === "1234") { adm.pin = "5647"; syncSave('users'); }
-            state.menu = val.menu || defaultMenu;
-            state.ventas = val.ventas || [];
-            state.caja = val.caja || { abierta: false, base: 0, apertura: "", cajero: "" };
-            state.cuentas = val.cuentas || {};
-            mesasList.forEach(m => {
-              if (!state.cuentas[m]) state.cuentas[m] = { items:[], cliente:"", llevar: m==="Domicilio", pago:"Efectivo" };
-              if (!state.cuentas[m].items) state.cuentas[m].items = [];
+        db.ref('frutabendita').on('value',snap=>{
+          const val=snap.val();
+          if(!val){db.ref('frutabendita').set(state);}
+          else{
+            state.users=val.users||defaultUsers;
+            const adm=state.users.find(u=>u.id==="u1");
+            if(adm&&adm.pin==="1234"){adm.pin="5647";syncSave('users');}
+            state.menu=val.menu||defaultMenu;
+            if(!pendingVentas.length)state.ventas=val.ventas||[];
+            state.caja=val.caja||{abierta:false,base:0,apertura:"",cajero:""};
+            state.cuentas=val.cuentas||{};
+            mesasList.forEach(m=>{
+              if(!state.cuentas[m])state.cuentas[m]={items:[],cliente:"",llevar:m==="Domicilio",pago:"Efectivo"};
+              if(!state.cuentas[m].items)state.cuentas[m].items=[];
             });
+            ['users','menu','ventas','caja','cuentas'].forEach(k=>localStorage.setItem('fb_'+k,JSON.stringify(state[k])));
             refreshUI();
           }
-        }, err => { document.getElementById('cloudStatus').innerText = "🟡 Modo local"; });
-      } catch(e) { document.getElementById('cloudStatus').innerText = "🟡 Modo local"; }
+        });
+      }catch(e){isOnline=false;updateConnBadges();}
     };
     document.head.appendChild(s2);
   };
+  s1.onerror=()=>{isOnline=false;updateConnBadges();};
   document.head.appendChild(s1);
 }
 
-function syncSave(key) {
-  localStorage.setItem('fb_' + key, JSON.stringify(state[key]));
-  if (cloudOn && db) db.ref('frutabendita/' + key).set(state[key]);
+function syncSave(key){
+  localStorage.setItem('fb_'+key,JSON.stringify(state[key]));
+  if(isOnline&&db)db.ref('frutabendita/'+key).set(state[key]);
 }
 
-let userAct = null, pinBuf = "", mesaAct = "Mesa 1", catAct = "Todas", tmpItem = null, tmpChips = [], lastTicket = "";
-
-function pPin(n){ if(pinBuf.length<4){ pinBuf+=n; updDots(); if(pinBuf.length===4) setTimeout(okPin,120); } }
-function cPin(){ pinBuf=""; document.getElementById('loginErr').innerText=""; updDots(); }
-function updDots(){ document.querySelectorAll('.pin-dot').forEach((d,i)=>d.classList.toggle('filled',i<pinBuf.length)); }
+let userAct=null,pinBuf="",mesaAct="Mesa 1",catAct="Todas",tmpItem=null,tmpChips=[],lastTicket="";
+function pPin(n){if(pinBuf.length<4){pinBuf+=n;updDots();if(pinBuf.length===4)setTimeout(okPin,120);}}
+function cPin(){pinBuf="";document.getElementById('loginErr').innerText="";updDots();}
+function updDots(){document.querySelectorAll('.pin-dot').forEach((d,i)=>d.classList.toggle('filled',i<pinBuf.length));}
 function okPin(){
-  const u = state.users.find(x => x.pin === pinBuf);
-  if (!u) { document.getElementById('loginErr').innerText="PIN inválido"; pinBuf=""; updDots(); return; }
-  userAct = u; pinBuf=""; updDots();
-  document.getElementById('loginScreen').style.display = 'none';
-  document.getElementById('userBadge').innerText = `${u.name} (${u.role.toUpperCase()})`;
-  const isMesero = u.role === 'mesero', isAdmin = u.role === 'admin';
-  document.getElementById('zonaCobro').style.display = isMesero ? 'none' : 'block';
-  document.getElementById('btnAnular').style.display = isMesero ? 'none' : 'inline-block';
-  document.getElementById('navAdmin').style.display = isMesero ? 'none' : 'flex';
-  document.getElementById('tabBtnRep').style.display = isAdmin ? 'block' : 'none';
-  document.getElementById('tabBtnInv').style.display = isAdmin ? 'block' : 'none';
-  document.getElementById('tabBtnTeam').style.display = isAdmin ? 'block' : 'none';
+  const u=state.users.find(x=>x.pin===pinBuf);
+  if(!u){document.getElementById('loginErr').innerText="PIN inválido";pinBuf="";updDots();return;}
+  userAct=u;pinBuf="";updDots();
+  document.getElementById('loginScreen').style.display='none';
+  document.getElementById('userBadge').innerText=`${u.name} (${u.role.toUpperCase()})`;
+  const isMesero=u.role==='mesero',isAdmin=u.role==='admin';
+  document.getElementById('zonaCobro').style.display=isMesero?'none':'block';
+  document.getElementById('btnAnular').style.display=isMesero?'none':'inline-block';
+  document.getElementById('navAdmin').style.display=isMesero?'none':'flex';
+  document.getElementById('tabBtnRep').style.display=isAdmin?'block':'none';
+  document.getElementById('tabBtnInv').style.display=isAdmin?'block':'none';
+  document.getElementById('tabBtnTeam').style.display=isAdmin?'block':'none';
   goTab('vMesas');
 }
-function logout(){ userAct=null; document.getElementById('loginScreen').style.display='flex'; }
-
-function money(n){ return "$" + Number(n||0).toLocaleString('es-CO'); }
-function hoyISO(){ return new Date().toLocaleDateString('en-CA'); }
-
+function logout(){userAct=null;document.getElementById('loginScreen').style.display='flex';}
+function money(n){return"$"+Number(n||0).toLocaleString('es-CO');}
+function hoyISO(){return new Date().toLocaleDateString('en-CA');}
 function goTab(id){
   document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
   document.querySelectorAll('.n-btn').forEach(b=>b.classList.remove('active'));
   document.getElementById(id).classList.add('active');
-  if(id==='vMesas') document.getElementById('navMesas').classList.add('active');
-  if(id==='vMenu') document.getElementById('navMenu').classList.add('active');
-  if(id==='vCuenta') document.getElementById('navCuenta').classList.add('active');
-  if(id==='vAdmin') document.getElementById('navAdmin').classList.add('active');
+  if(id==='vMesas')document.getElementById('navMesas').classList.add('active');
+  if(id==='vMenu')document.getElementById('navMenu').classList.add('active');
+  if(id==='vCuenta')document.getElementById('navCuenta').classList.add('active');
+  if(id==='vAdmin')document.getElementById('navAdmin').classList.add('active');
   refreshUI();
 }
 function showAdminSub(id,btn){
   document.querySelectorAll('.admin-sub').forEach(s=>s.style.display='none');
   document.querySelectorAll('.a-tab').forEach(b=>b.classList.remove('active'));
-  document.getElementById(id).style.display='block';
-  btn.classList.add('active');
-  refreshUI();
+  document.getElementById(id).style.display='block';btn.classList.add('active');refreshUI();
 }
-
-function refreshUI(){
-  renderMesas(); renderCats(); renderMenu(); renderCuenta(); renderCaja(); renderReportes(); renderInv(); renderTeam();
-}
+function refreshUI(){renderMesas();renderCats();renderMenu();renderCuenta();renderCaja();renderReportes();renderInv();renderTeam();}
 
 function renderMesas(){
-  const g = document.getElementById('tablesGrid'); g.innerHTML = "";
-  mesasList.forEach(m => {
-    const c = state.cuentas[m] || { items:[] };
-    const items = c.items || [];
-    const qty = items.reduce((a,b)=>a+b.qty,0);
-    const tot = items.reduce((a,b)=>a+(b.price*b.qty),0) + (c.llevar ? qty*1000 : 0);
-    const d = document.createElement('div');
-    d.className = `t-card ${qty>0?'ocupada':''} ${m===mesaAct?'sel':''}`;
-    d.onclick = () => { mesaAct = m; document.getElementById('lblMesa').innerText = m; goTab('vMenu'); };
-    d.innerHTML = `<span class="t-tag">${qty>0?'OCUPADA':'LIBRE'}</span>
-      <div style="font-weight:800;font-size:1.05rem">${m}</div>
-      <div style="font-size:.78rem;color:#718096">${qty>0?(c.cliente||qty+' prod.'):'Disponible'}</div>
-      <div style="font-weight:800;color:${qty>0?'var(--busy)':'var(--menta2)'}">${qty>0?money(tot):'$0'}</div>`;
+  const g=document.getElementById('tablesGrid');g.innerHTML="";
+  mesasList.forEach(m=>{
+    const c=state.cuentas[m]||{items:[]},items=c.items||[],qty=items.reduce((a,b)=>a+b.qty,0);
+    const tot=items.reduce((a,b)=>a+(b.price*b.qty),0)+(c.llevar?qty*1000:0);
+    const d=document.createElement('div');d.className=`t-card ${qty>0?'ocupada':''} ${m===mesaAct?'sel':''}`;
+    d.onclick=()=>{mesaAct=m;document.getElementById('lblMesa').innerText=m;goTab('vMenu');};
+    d.innerHTML=`<span class="t-tag">${qty>0?'OCUPADA':'LIBRE'}</span><div style="font-weight:800;font-size:1.05rem">${m}</div><div style="font-size:.78rem;color:#718096">${qty>0?(c.cliente||qty+' prod.'):'Disponible'}</div><div style="font-weight:800;color:${qty>0?'var(--busy)':'var(--menta2)'}">${qty>0?money(tot):'$0'}</div>`;
     g.appendChild(d);
   });
 }
-
 function renderCats(){
-  const cats = ["Todas", ...new Set(state.menu.map(i=>i.cat))];
-  const bar = document.getElementById('catsBar'), dl = document.getElementById('catDatalist');
-  bar.innerHTML = ""; dl.innerHTML = "";
-  cats.forEach(c => {
-    if(c!=="Todas") dl.innerHTML += `<option value="${c}">`;
-    const b = document.createElement('button');
-    b.className = 'cat-pill' + (c===catAct?' active':'');
-    b.innerText = c;
-    b.onclick = () => { catAct = c; renderCats(); renderMenu(); };
-    bar.appendChild(b);
+  const cats=["Todas",...new Set(state.menu.map(i=>i.cat))];
+  const bar=document.getElementById('catsBar'),dl=document.getElementById('catDatalist');bar.innerHTML="";dl.innerHTML="";
+  cats.forEach(c=>{
+    if(c!=="Todas")dl.innerHTML+=`<option value="${c}">`;
+    const b=document.createElement('button');b.className='cat-pill'+(c===catAct?' active':'');b.innerText=c;
+    b.onclick=()=>{catAct=c;renderCats();renderMenu();};bar.appendChild(b);
   });
 }
-
 function renderMenu(){
-  const q = document.getElementById('qSearch').value.toLowerCase();
-  const list = document.getElementById('prodList'); list.innerHTML = "";
-  state.menu.filter(i => (catAct==="Todas" || i.cat===catAct) && i.name.toLowerCase().includes(q)).forEach(it => {
-    const agotado = it.stock !== null && it.stock !== undefined && it.stock <= 0;
-    const stockTxt = (it.stock !== null && it.stock !== undefined) ? ` • Stock: ${it.stock}` : '';
-    const d = document.createElement('div');
-    d.className = 'p-item' + (agotado?' agotado':'');
-    d.onclick = () => {
-      if(agotado) return alert("Producto agotado en inventario.");
-      if(it.opt && optsMap[it.opt]){
-        tmpItem = it; tmpChips = [];
-        document.getElementById('cTitle').innerText = it.name;
-        document.getElementById('cNote').value = "";
-        const area = document.getElementById('cChips'); area.innerHTML = "";
-        optsMap[it.opt].forEach(op => {
-          const ch = document.createElement('button'); ch.className='chip'; ch.innerText=op;
-          ch.onclick = () => { ch.classList.toggle('sel'); tmpChips.includes(op)?tmpChips=tmpChips.filter(x=>x!==op):tmpChips.push(op); };
-          area.appendChild(ch);
-        });
+  const q=document.getElementById('qSearch').value.toLowerCase(),list=document.getElementById('prodList');list.innerHTML="";
+  state.menu.filter(i=>(catAct==="Todas"||i.cat===catAct)&&i.name.toLowerCase().includes(q)).forEach(it=>{
+    const agotado=it.stock!==null&&it.stock!==undefined&&it.stock<=0;
+    const stockTxt=(it.stock!==null&&it.stock!==undefined)?` • Stock: ${it.stock}`:'';
+    const d=document.createElement('div');d.className='p-item'+(agotado?' agotado':'');
+    d.onclick=()=>{
+      if(agotado)return alert("Producto agotado.");
+      if(it.opt&&optsMap[it.opt]){
+        tmpItem=it;tmpChips=[];document.getElementById('cTitle').innerText=it.name;document.getElementById('cNote').value="";
+        const area=document.getElementById('cChips');area.innerHTML="";
+        optsMap[it.opt].forEach(op=>{const ch=document.createElement('button');ch.className='chip';ch.innerText=op;ch.onclick=()=>{ch.classList.toggle('sel');tmpChips.includes(op)?tmpChips=tmpChips.filter(x=>x!==op):tmpChips.push(op);};area.appendChild(ch);});
         document.getElementById('mCustom').style.display='flex';
-      } else addItem(it, "");
+      }else addItem(it,"");
     };
-    d.innerHTML = `<div><div style="font-weight:700">${it.name}</div><div style="font-size:.75rem;color:#718096">${it.cat}${stockTxt}</div></div>
-      <div style="font-weight:800;color:var(--menta2)">${money(it.price)}</div>`;
+    d.innerHTML=`<div><div style="font-weight:700">${it.name}</div><div style="font-size:.75rem;color:#718096">${it.cat}${stockTxt}</div></div><div style="font-weight:800;color:var(--menta2)">${money(it.price)}</div>`;
     list.appendChild(d);
   });
 }
-
-function confirmCustom(){
-  const ex = document.getElementById('cNote').value.trim();
-  let n = tmpChips.join(", "); if(ex) n = n ? `${n} (${ex})` : ex;
-  addItem(tmpItem, n);
-  document.getElementById('mCustom').style.display='none';
-}
-
-function addItem(it, nota){
-  if(!state.cuentas[mesaAct].items) state.cuentas[mesaAct].items = [];
-  state.cuentas[mesaAct].items.push({ prodId: it.id, name: it.name, price: it.price, qty: 1, note: nota, mesero: userAct?userAct.name:'' });
-  syncSave('cuentas'); renderCuenta(); renderMesas();
-}
-
-function saveMeta(){
-  const c = state.cuentas[mesaAct];
-  c.cliente = document.getElementById('inpCliente').value;
-  c.llevar = document.getElementById('chkLlevar').checked;
-  c.pago = document.getElementById('selPago').value;
-  syncSave('cuentas'); renderMesas();
-}
-
+function confirmCustom(){const ex=document.getElementById('cNote').value.trim();let n=tmpChips.join(", ");if(ex)n=n?`${n} (${ex})`:ex;addItem(tmpItem,n);document.getElementById('mCustom').style.display='none';}
+function addItem(it,nota){if(!state.cuentas[mesaAct].items)state.cuentas[mesaAct].items=[];state.cuentas[mesaAct].items.push({prodId:it.id,name:it.name,price:it.price,qty:1,note:nota,mesero:userAct?userAct.name:''});syncSave('cuentas');renderCuenta();renderMesas();}
+function saveMeta(){const c=state.cuentas[mesaAct];c.cliente=document.getElementById('inpCliente').value;c.llevar=document.getElementById('chkLlevar').checked;c.pago=document.getElementById('selPago').value;syncSave('cuentas');renderMesas();}
 function renderCuenta(){
-  const c = state.cuentas[mesaAct] || { items:[] };
-  if(!c.items) c.items = [];
-  document.getElementById('titCuenta').innerText = "🧾 " + mesaAct;
-  document.getElementById('inpCliente').value = c.cliente || "";
-  document.getElementById('chkLlevar').checked = !!c.llevar;
-  document.getElementById('selPago').value = c.pago || "Efectivo";
-
-  const isMesero = userAct && userAct.role === 'mesero';
-  const list = document.getElementById('cartList'); list.innerHTML = "";
-  let sub = 0, unids = 0;
-  c.items.forEach((it, idx) => {
-    sub += it.price * it.qty; unids += it.qty;
-    const r = document.createElement('div'); r.className = 'c-row';
-    const minusBtn = isMesero ? '' : `<button class="q-btn" onclick="modQty(${idx},-1)">-</button>`;
-    r.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center">
-      <strong>${it.name}</strong>
-      <div style="display:flex;align-items:center;gap:6px">
-        ${minusBtn}<span>${it.qty}</span><button class="q-btn" onclick="modQty(${idx},1)">+</button>
-        <strong style="min-width:58px;text-align:right">${money(it.price*it.qty)}</strong>
-      </div></div>
-      ${it.note?`<div style="font-size:.75rem;color:var(--menta2)">📝 ${it.note}</div>`:''}`;
+  const c=state.cuentas[mesaAct]||{items:[]};if(!c.items)c.items=[];
+  document.getElementById('titCuenta').innerText="🧾 "+mesaAct;document.getElementById('inpCliente').value=c.cliente||"";
+  document.getElementById('chkLlevar').checked=!!c.llevar;document.getElementById('selPago').value=c.pago||"Efectivo";
+  const isMesero=userAct&&userAct.role==='mesero',list=document.getElementById('cartList');list.innerHTML="";let sub=0,unids=0;
+  c.items.forEach((it,idx)=>{
+    sub+=it.price*it.qty;unids+=it.qty;const r=document.createElement('div');r.className='c-row';
+    const minusBtn=isMesero?'':`<button class="q-btn" onclick="modQty(${idx},-1)">-</button>`;
+    r.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center"><strong>${it.name}</strong><div style="display:flex;align-items:center;gap:6px">${minusBtn}<span>${it.qty}</span><button class="q-btn" onclick="modQty(${idx},1)">+</button><strong style="min-width:58px;text-align:right">${money(it.price*it.qty)}</strong></div></div>${it.note?`<div style="font-size:.75rem;color:var(--menta2)">📝 ${it.note}</div>`:''}`;
     list.appendChild(r);
   });
-  const emp = c.llevar ? unids * 1000 : 0;
-  document.getElementById('txtSub').innerText = money(sub);
-  document.getElementById('rowEmp').style.display = c.llevar ? 'flex' : 'none';
-  document.getElementById('txtEmp').innerText = money(emp);
-  document.getElementById('txtTot').innerText = money(sub + emp);
-  document.getElementById('bCuenta').innerText = unids;
+  const emp=c.llevar?unids*1000:0;
+  document.getElementById('txtSub').innerText=money(sub);document.getElementById('rowEmp').style.display=c.llevar?'flex':'none';
+  document.getElementById('txtEmp').innerText=money(emp);document.getElementById('txtTot').innerText=money(sub+emp);document.getElementById('bCuenta').innerText=unids;
 }
-
-function modQty(idx, d){
-  if (d < 0 && userAct && userAct.role === 'mesero') return alert("Solo el Cajero o Administrador puede restar/eliminar productos.");
-  state.cuentas[mesaAct].items[idx].qty += d;
-  if(state.cuentas[mesaAct].items[idx].qty <= 0) state.cuentas[mesaAct].items.splice(idx,1);
-  syncSave('cuentas'); renderCuenta(); renderMesas();
-}
-
-function anularMesa(){
-  if(userAct && userAct.role === 'mesero') return alert("No tienes permiso para anular pedidos.");
-  if(confirm("¿Anular pedido de " + mesaAct + "?")){
-    state.cuentas[mesaAct] = { items:[], cliente:"", llevar: mesaAct==="Domicilio", pago:"Efectivo" };
-    syncSave('cuentas'); renderCuenta(); renderMesas();
-  }
-}
-
-function comandaCocina(){
-  const c = state.cuentas[mesaAct];
-  if(!c.items || !c.items.length) return alert("Mesa vacía.");
-  let t = `=== COMANDA COCINA ===\n${mesaAct} ${c.cliente?'('+c.cliente+')':''}\n${c.llevar?'PARA LLEVAR':'EN MESA'} | Atiende: ${userAct.name}\n----------------------\n`;
-  c.items.forEach(i => { t += `• ${i.qty}x ${i.name}\n${i.note?'  -> '+i.note+'\n':''}`; });
-  lastTicket = t;
-  document.getElementById('tTitle').innerText = "👨‍🍳 Comanda Cocina";
-  document.getElementById('tBody').innerText = t;
-  document.getElementById('mTicket').style.display = 'flex';
-}
+function modQty(idx,d){if(d<0&&userAct&&userAct.role==='mesero')return alert("Solo Cajero o Admin puede restar productos.");state.cuentas[mesaAct].items[idx].qty+=d;if(state.cuentas[mesaAct].items[idx].qty<=0)state.cuentas[mesaAct].items.splice(idx,1);syncSave('cuentas');renderCuenta();renderMesas();}
+function anularMesa(){if(userAct&&userAct.role==='mesero')return alert("Sin permiso.");if(confirm("¿Anular pedido de "+mesaAct+"?")){state.cuentas[mesaAct]={items:[],cliente:"",llevar:mesaAct==="Domicilio",pago:"Efectivo"};syncSave('cuentas');renderCuenta();renderMesas();}}
+function comandaCocina(){const c=state.cuentas[mesaAct];if(!c.items||!c.items.length)return alert("Mesa vacía.");let t=`=== COMANDA COCINA ===\n${mesaAct} ${c.cliente?'('+c.cliente+')':''}\n${c.llevar?'PARA LLEVAR':'EN MESA'} | Atiende: ${userAct.name}\n----------------------\n`;c.items.forEach(i=>{t+=`• ${i.qty}x ${i.name}\n${i.note?'  -> '+i.note+'\n':''}`;});lastTicket=t;document.getElementById('tTitle').innerText="👨‍🍳 Comanda Cocina";document.getElementById('tBody').innerText=t;document.getElementById('mTicket').style.display='flex';}
 
 function cobrar(){
-  if (!state.caja || !state.caja.abierta) {
-    alert("⚠️ Primero debes ABRIR CAJA con tu base inicial en la pestaña Caja/Admin.");
-    goTab('vAdmin');
-    return;
-  }
-  const c = state.cuentas[mesaAct];
-  if(!c.items || !c.items.length) return alert("Agrega productos.");
-  let sub = 0, unids = 0, det = "";
-  const itemsVendidos = [];
-  c.items.forEach(i => {
-    sub += i.price * i.qty; unids += i.qty;
-    det += `${i.qty}x ${i.name} ${money(i.price*i.qty)}\n${i.note?'  * '+i.note+'\n':''}`;
-    itemsVendidos.push({ name: i.name, qty: i.qty, total: i.price * i.qty });
-    const prod = state.menu.find(p => p.id === i.prodId);
-    if(prod && prod.stock !== null && prod.stock !== undefined) prod.stock = Math.max(0, prod.stock - i.qty);
+  if(!state.caja||!state.caja.abierta){alert("⚠️ Primero debes ABRIR CAJA.");goTab('vAdmin');return;}
+  const c=state.cuentas[mesaAct];if(!c.items||!c.items.length)return alert("Agrega productos.");
+  let sub=0,unids=0,det="";const itemsVendidos=[];
+  c.items.forEach(i=>{
+    sub+=i.price*i.qty;unids+=i.qty;det+=`${i.qty}x ${i.name} ${money(i.price*i.qty)}\n${i.note?'  * '+i.note+'\n':''}`;
+    itemsVendidos.push({name:i.name,qty:i.qty,total:i.price*i.qty});
+    const prod=state.menu.find(p=>p.id===i.prodId);
+    if(prod&&prod.stock!==null&&prod.stock!==undefined)prod.stock=Math.max(0,prod.stock-i.qty);
   });
-  const emp = c.llevar ? unids * 1000 : 0, tot = sub + emp;
-  const ahora = new Date();
-  const hora = ahora.toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'});
-  const fecha = hoyISO();
-  const facId = "F-" + String(state.ventas.length + 1).padStart(4, '0');
+  const emp=c.llevar?unids*1000:0,tot=sub+emp,ahora=new Date(),hora=ahora.toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'}),fecha=hoyISO();
+  const uid="V-"+Date.now();
+  const facId=(isOnline?"F-":"F-OFF-")+String(state.ventas.length+1).padStart(4,'0');
+  const nuevaVenta={uid,id:facId,fecha,hora,mesa:mesaAct,pago:c.pago,total:tot,cajero:userAct.name,items:itemsVendidos,anulada:false,turnoId:state.caja.apertura};
 
-  state.ventas.push({ id: facId, fecha, hora, mesa: mesaAct, pago: c.pago, total: tot, cajero: userAct.name, items: itemsVendidos, anulada: false, turnoId: state.caja.apertura });
-  syncSave('ventas'); syncSave('menu');
+  state.ventas.push(nuevaVenta);
+  if(!isOnline){
+    pendingVentas.push(nuevaVenta);
+    localStorage.setItem('fb_pending_ventas',JSON.stringify(pendingVentas));
+    updateConnBadges();
+  }
+  syncSave('ventas');syncSave('menu');
 
-  lastTicket = `==== FRUTA BENDITA ====\nFactura: ${facId}\n${fecha} ${hora} | ${mesaAct}\nCajero: ${userAct.name} | ${c.pago}\n-----------------------\n${det}-----------------------\n${c.llevar?'Empaque: '+money(emp)+'\n':''}TOTAL: ${money(tot)}\n¡Gracias por su compra!`;
-  document.getElementById('tTitle').innerText = "✅ Venta Cobrada";
-  document.getElementById('tBody').innerText = lastTicket;
-  document.getElementById('mTicket').style.display = 'flex';
+  lastTicket=`==== FRUTA BENDITA ====\nFactura: ${facId} ${!isOnline?'(OFFLINE)':''}\n${fecha} ${hora} | ${mesaAct}\nCajero: ${userAct.name} | ${c.pago}\n-----------------------\n${det}-----------------------\n${c.llevar?'Empaque: '+money(emp)+'\n':''}TOTAL: ${money(tot)}\n¡Gracias por su compra!`;
+  document.getElementById('tTitle').innerText=isOnline?"✅ Venta Cobrada":"🟠 Cobrada en Contingencia";
+  document.getElementById('tBody').innerText=lastTicket;document.getElementById('mTicket').style.display='flex';
 
-  state.cuentas[mesaAct] = { items:[], cliente:"", llevar: mesaAct==="Domicilio", pago:"Efectivo" };
-  syncSave('cuentas'); refreshUI();
+  state.cuentas[mesaAct]={items:[],cliente:"",llevar:mesaAct==="Domicilio",pago:"Efectivo"};
+  syncSave('cuentas');refreshUI();
 }
 
-// APERTURA Y CUADRE DE CAJA
 function abrirCaja(){
-  const val = parseInt(document.getElementById('inpBaseCaja').value);
-  if(isNaN(val) || val < 0) return alert("Ingresa un monto base válido (puede ser 0).");
-  const stamp = hoyISO() + " " + new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'});
-  state.caja = { abierta: true, base: val, apertura: stamp, cajero: userAct.name };
-  syncSave('caja'); renderCaja();
-  alert("✅ Caja abierta con base de " + money(val));
+  const val=parseInt(document.getElementById('inpBaseCaja').value);if(isNaN(val)||val<0)return alert("Monto inválido.");
+  const stamp=hoyISO()+" "+new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'});
+  state.caja={abierta:true,base:val,apertura:stamp,cajero:userAct.name};syncSave('caja');renderCaja();
 }
-
 function cerrarCuadreCaja(){
-  const contado = parseInt(document.getElementById('inpEfectivoContado').value);
-  if(isNaN(contado) || contado < 0) return alert("Ingresa el efectivo total contado en caja.");
-  const vTurno = state.ventas.filter(v => !v.anulada && v.turnoId === state.caja.apertura);
-  let ef=0, tr=0, tj=0;
-  vTurno.forEach(v => { if(v.pago==="Efectivo") ef+=v.total; else if(v.pago==="Tarjeta") tj+=v.total; else tr+=v.total; });
-  const esperadoEf = (state.caja.base || 0) + ef;
-  const dif = contado - esperadoEf;
-  const estadoCuadre = dif === 0 ? "✅ CUADRE EXACTO" : (dif > 0 ? `⚠️ SOBRANTE: +${money(dif)}` : `🚨 FALTANTE: ${money(dif)}`);
-
-  lastTicket = `=== CIERRE Y CUADRE DE CAJA ===\nApertura: ${state.caja.apertura}\nCajero: ${userAct.name}\n-------------------------------\nBase Inicial:      ${money(state.caja.base)}\nVentas Efectivo:   ${money(ef)}\nVentas Transf.:    ${money(tr)}\nVentas Tarjeta:    ${money(tj)}\nTOTAL VENTAS:      ${money(ef+tr+tj)}\n-------------------------------\nEfectivo Esperado: ${money(esperadoEf)}\nEfectivo Contado:  ${money(contado)}\nRESULTADO: ${estadoCuadre}`;
-
-  document.getElementById('tTitle').innerText = "🔒 Cierre de Caja";
-  document.getElementById('tBody').innerText = lastTicket;
-  document.getElementById('mTicket').style.display = 'flex';
-
-  state.caja = { abierta: false, base: 0, apertura: "", cajero: "" };
-  syncSave('caja'); renderCaja();
+  const contado=parseInt(document.getElementById('inpEfectivoContado').value);if(isNaN(contado)||contado<0)return alert("Ingresa el efectivo contado.");
+  const vTurno=state.ventas.filter(v=>!v.anulada&&v.turnoId===state.caja.apertura);
+  let ef=0,tr=0,tj=0;vTurno.forEach(v=>{if(v.pago==="Efectivo")ef+=v.total;else if(v.pago==="Tarjeta")tj+=v.total;else tr+=v.total;});
+  const esperadoEf=(state.caja.base||0)+ef,dif=contado-esperadoEf;
+  const estadoCuadre=dif===0?"✅ CUADRE EXACTO":(dif>0?`⚠️ SOBRANTE: +${money(dif)}`:`🚨 FALTANTE: ${money(dif)}`);
+  lastTicket=`=== CIERRE Y CUADRE DE CAJA ===\nApertura: ${state.caja.apertura}\nCajero: ${userAct.name}\n-------------------------------\nBase Inicial:      ${money(state.caja.base)}\nVentas Efectivo:   ${money(ef)}\nVentas Transf.:    ${money(tr)}\nVentas Tarjeta:    ${money(tj)}\nTOTAL VENTAS:      ${money(ef+tr+tj)}\n-------------------------------\nEfectivo Esperado: ${money(esperadoEf)}\nEfectivo Contado:  ${money(contado)}\nRESULTADO: ${estadoCuadre}`;
+  document.getElementById('tTitle').innerText="🔒 Cierre de Caja";document.getElementById('tBody').innerText=lastTicket;document.getElementById('mTicket').style.display='flex';
+  state.caja={abierta:false,base:0,apertura:"",cajero:""};syncSave('caja');renderCaja();
 }
-
 function renderCaja(){
-  const box = document.getElementById('cajaEstadoBox');
-  const isAdmin = userAct && userAct.role === 'admin';
-  if (!state.caja || !state.caja.abierta) {
-    box.innerHTML = `<div style="background:#fff5f5;border:1px solid var(--busy);padding:10px;border-radius:10px">
-      <strong style="color:var(--busy)">🔴 CAJA CERRADA</strong>
-      <p style="font-size:.8rem;margin:4px 0">Ingresa la base inicial de efectivo para comenzar a cobrar:</p>
-      <input type="number" id="inpBaseCaja" class="inp" placeholder="Monto base (ej. 100000)">
-      <button class="btn-full" style="background:var(--menta2);margin-top:0" onclick="abrirCaja()">🔓 Abrir Caja</button>
-    </div>`;
-    document.getElementById('cajaTxt').innerText = "Abre caja para iniciar el registro del turno.";
-    document.getElementById('facturasTurnoList').innerHTML = "";
-    return;
+  const box=document.getElementById('cajaEstadoBox'),isAdmin=userAct&&userAct.role==='admin';
+  if(!state.caja||!state.caja.abierta){
+    box.innerHTML=`<div style="background:#fff5f5;border:1px solid var(--busy);padding:10px;border-radius:10px"><strong style="color:var(--busy)">🔴 CAJA CERRADA</strong><p style="font-size:.8rem;margin:4px 0">Ingresa la base inicial:</p><input type="number" id="inpBaseCaja" class="inp" placeholder="Monto base (ej. 100000)"><button class="btn-full" style="background:var(--menta2);margin-top:0" onclick="abrirCaja()">🔓 Abrir Caja</button></div>`;
+    document.getElementById('cajaTxt').innerText="Abre caja para iniciar turno.";document.getElementById('facturasTurnoList').innerHTML="";return;
   }
-
-  const vTurno = state.ventas.filter(v => v.turnoId === state.caja.apertura);
-  let ef=0, tr=0, tj=0;
-  vTurno.filter(v=>!v.anulada).forEach(v => {
-    if(v.pago==="Efectivo") ef+=v.total; else if(v.pago==="Tarjeta") tj+=v.total; else tr+=v.total;
-  });
-
-  box.innerHTML = `<div style="background:#e6fffa;border:1px solid var(--ok);padding:10px;border-radius:10px">
-    <strong style="color:var(--menta2)">🟢 CAJA ABIERTA (${state.caja.apertura})</strong>
-    <div style="font-size:.82rem;margin:4px 0">Base inicial: <b>${money(state.caja.base)}</b> • Cajero: ${state.caja.cajero}</div>
-    <input type="number" id="inpEfectivoContado" class="inp" placeholder="Efectivo contado al cierre ($)" style="margin-top:6px">
-    <button class="btn-full" style="background:var(--busy);margin-top:0" onclick="cerrarCuadreCaja()">🔒 Cerrar Caja y Hacer Cuadre</button>
-  </div>`;
-
-  document.getElementById('cajaTxt').innerText = `Base: ${money(state.caja.base)} | Efectivo: ${money(ef)}\nTransf: ${money(tr)} | Tarjeta: ${money(tj)}\nTOTAL VENTAS TURNO: ${money(ef+tr+tj)}`;
-
-  const fList = document.getElementById('facturasTurnoList');
-  fList.innerHTML = "<h4>🧾 Facturas del Turno</h4>";
-  vTurno.slice().reverse().forEach(v => {
-    const idxGlobal = state.ventas.findIndex(x => x.id === v.id);
-    const btnAnul = (isAdmin && !v.anulada) ? `<button onclick="anularFactura(${idxGlobal})" style="background:#fed7d7;color:var(--busy);border:none;padding:4px 7px;border-radius:5px;font-weight:700">Anular</button>` : '';
-    fList.innerHTML += `<div class="fac-row" style="${v.anulada?'text-decoration:line-through;opacity:.5':''}">
-      <span><b>${v.id}</b> [${v.hora}] ${v.mesa} (${v.pago})<br><b>${money(v.total)}</b> ${v.anulada?'(ANULADA)':''}</span>
-      ${btnAnul}
-    </div>`;
+  const vTurno=state.ventas.filter(v=>v.turnoId===state.caja.apertura);let ef=0,tr=0,tj=0;
+  vTurno.filter(v=>!v.anulada).forEach(v=>{if(v.pago==="Efectivo")ef+=v.total;else if(v.pago==="Tarjeta")tj+=v.total;else tr+=v.total;});
+  box.innerHTML=`<div style="background:#e6fffa;border:1px solid var(--ok);padding:10px;border-radius:10px"><strong style="color:var(--menta2)">🟢 CAJA ABIERTA (${state.caja.apertura})</strong><div style="font-size:.82rem;margin:4px 0">Base: <b>${money(state.caja.base)}</b> • Cajero: ${state.caja.cajero}</div><input type="number" id="inpEfectivoContado" class="inp" placeholder="Efectivo contado al cierre ($)" style="margin-top:6px"><button class="btn-full" style="background:var(--busy);margin-top:0" onclick="cerrarCuadreCaja()">🔒 Cerrar Caja y Hacer Cuadre</button></div>`;
+  document.getElementById('cajaTxt').innerText=`Base: ${money(state.caja.base)} | Efectivo: ${money(ef)}\nTransf: ${money(tr)} | Tarjeta: ${money(tj)}\nTOTAL VENTAS TURNO: ${money(ef+tr+tj)}`;
+  const fList=document.getElementById('facturasTurnoList');fList.innerHTML="<h4>🧾 Facturas del Turno</h4>";
+  vTurno.slice().reverse().forEach(v=>{
+    const idxGlobal=state.ventas.findIndex(x=>(x.uid&&x.uid===v.uid)||x.id===v.id);
+    const btnAnul=(isAdmin&&!v.anulada)?`<button onclick="anularFactura(${idxGlobal})" style="background:#fed7d7;color:var(--busy);border:none;padding:4px 7px;border-radius:5px;font-weight:700">Anular</button>`:'';
+    fList.innerHTML+=`<div class="fac-row" style="${v.anulada?'text-decoration:line-through;opacity:.5':''}"><span><b>${v.id}</b> [${v.hora}] ${v.mesa} (${v.pago})<br><b>${money(v.total)}</b> ${v.anulada?'(ANULADA)':''}</span>${btnAnul}</div>`;
   });
 }
-
 function anularFactura(idx){
-  if(!userAct || userAct.role !== 'admin') return alert("Solo el Administrador puede anular facturas.");
-  if(confirm("¿Anular esta factura? Se descontará de las ventas y se devolverá el stock.")){
-    const v = state.ventas[idx];
-    v.anulada = true;
-    (v.items || []).forEach(it => {
-      const p = state.menu.find(x => x.name === it.name);
-      if(p && p.stock !== null && p.stock !== undefined) p.stock += it.qty;
-    });
-    syncSave('ventas'); syncSave('menu'); renderCaja();
+  if(!userAct||userAct.role!=='admin')return alert("Solo Admin.");
+  if(confirm("¿Anular factura y devolver stock?")){
+    const v=state.ventas[idx];v.anulada=true;
+    (v.items||[]).forEach(it=>{const p=state.menu.find(x=>x.name===it.name);if(p&&p.stock!==null&&p.stock!==undefined)p.stock+=it.qty;});
+    syncSave('ventas');syncSave('menu');renderCaja();
   }
 }
 
-// REPORTES, GRÁFICOS Y TOP ROTACIÓN (SOLO ADMIN)
+function getVentasFiltradas(){
+  const per=document.getElementById('repPeriodo').value,hoy=hoyISO();
+  return state.ventas.filter(v=>{
+    const f=v.fecha||hoy;
+    if(per==='dia')return f===hoy;
+    if(per==='mes')return f.startsWith(hoy.slice(0,7));
+    return f.startsWith(hoy.slice(0,4));
+  });
+}
+
 function renderReportes(){
-  const per = document.getElementById('repPeriodo').value;
-  const hoy = hoyISO(); // YYYY-MM-DD
-  const mesAct = hoy.slice(0,7); // YYYY-MM
-  const anioAct = hoy.slice(0,4); // YYYY
-
-  const filtradas = state.ventas.filter(v => {
-    if(v.anulada) return false;
-    const f = v.fecha || hoy;
-    if(per === 'dia') return f === hoy;
-    if(per === 'mes') return f.startsWith(mesAct);
-    return f.startsWith(anioAct);
-  });
-
-  const totalDinero = filtradas.reduce((a,b)=>a+b.total, 0);
-  document.getElementById('repResumen').innerHTML = `Facturas válidas: ${filtradas.length} <br> Total vendido: <span style="color:var(--rosa2);font-size:1.15rem">${money(totalDinero)}</span>`;
-
-  // Agrupar para gráfico
-  const grupos = {};
-  filtradas.forEach(v => {
-    let clave = v.fecha || hoy;
-    if(per === 'dia') clave = (v.hora || '00:00').slice(0,2) + ":00";
-    if(per === 'anio') clave = (v.fecha || hoy).slice(0,7);
-    grupos[clave] = (grupos[clave] || 0) + v.total;
-  });
-
-  const graf = document.getElementById('repGrafico'); graf.innerHTML = "";
-  const keys = Object.keys(grupos).sort();
-  const maxVal = Math.max(...Object.values(grupos), 1);
-  if(!keys.length) graf.innerHTML = "<p style='font-size:.8rem;color:#718096'>Sin datos en este periodo.</p>";
-  keys.forEach(k => {
-    const pct = Math.round((grupos[k] / maxVal) * 100);
-    graf.innerHTML += `<div class="bar-row"><div style="display:flex;justify-content:space-between"><span>${k}</span><b>${money(grupos[k])}</b></div>
-      <div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div></div>`;
-  });
-
-  // Top productos rotación
-  const prodMap = {};
-  filtradas.forEach(v => {
-    (v.items || []).forEach(it => {
-      if(!prodMap[it.name]) prodMap[it.name] = { qty: 0, total: 0 };
-      prodMap[it.name].qty += it.qty;
-      prodMap[it.name].total += it.total;
-    });
-  });
-  const topArr = Object.entries(prodMap).sort((a,b) => b[1].qty - a[1].qty).slice(0, 10);
-  const topDiv = document.getElementById('repTop'); topDiv.innerHTML = "";
-  if(!topArr.length) topDiv.innerHTML = "<p style='font-size:.8rem;color:#718096'>Sin productos vendidos aún.</p>";
-  topArr.forEach(([nombre, info], i) => {
-    topDiv.innerHTML += `<div class="fac-row"><span><b>#${i+1}</b> ${nombre}</span><span><b>${info.qty} und.</b> (${money(info.total)})</span></div>`;
-  });
+  const per=document.getElementById('repPeriodo').value,hoy=hoyISO();
+  const filtradas=getVentasFiltradas().filter(v=>!v.anulada);
+  const totalDinero=filtradas.reduce((a,b)=>a+b.total,0);
+  document.getElementById('repResumen').innerHTML=`Facturas válidas: ${filtradas.length}<br>Total vendido: <span style="color:var(--rosa2);font-size:1.15rem">${money(totalDinero)}</span>`;
+  const grupos={};
+  filtradas.forEach(v=>{let k=v.fecha||hoy;if(per==='dia')k=(v.hora||'00:00').slice(0,2)+":00";if(per==='anio')k=(v.fecha||hoy).slice(0,7);grupos[k]=(grupos[k]||0)+v.total;});
+  const graf=document.getElementById('repGrafico');graf.innerHTML="";
+  const keys=Object.keys(grupos).sort(),maxVal=Math.max(...Object.values(grupos),1);
+  if(!keys.length)graf.innerHTML="<p style='font-size:.8rem;color:#718096'>Sin datos.</p>";
+  keys.forEach(k=>{const pct=Math.round((grupos[k]/maxVal)*100);graf.innerHTML+=`<div class="bar-row"><div style="display:flex;justify-content:space-between"><span>${k}</span><b>${money(grupos[k])}</b></div><div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div></div>`;});
+  const prodMap={};filtradas.forEach(v=>{(v.items||[]).forEach(it=>{if(!prodMap[it.name])prodMap[it.name]={qty:0,total:0};prodMap[it.name].qty+=it.qty;prodMap[it.name].total+=it.total;});});
+  const topArr=Object.entries(prodMap).sort((a,b)=>b[1].qty-a[1].qty).slice(0,10);
+  const topDiv=document.getElementById('repTop');topDiv.innerHTML="";
+  if(!topArr.length)topDiv.innerHTML="<p style='font-size:.8rem;color:#718096'>Sin ventas.</p>";
+  topArr.forEach(([nombre,info],i)=>{topDiv.innerHTML+=`<div class="fac-row"><span><b>#${i+1}</b> ${nombre}</span><span><b>${info.qty} und.</b> (${money(info.total)})</span></div>`;});
 }
 
-// INVENTARIO Y PRECIOS
-function addProduct(){
-  const cat = document.getElementById('newCat').value.trim();
-  const name = document.getElementById('newName').value.trim();
-  const price = parseInt(document.getElementById('newPrice').value);
-  const stVal = document.getElementById('newStock').value.trim();
-  if(!cat || !name || isNaN(price)) return alert("Completa categoría, nombre y precio.");
-  state.menu.push({ id: "p"+Date.now(), cat, name, price, stock: stVal==="" ? null : parseInt(stVal) });
-  syncSave('menu'); refreshUI();
-  document.getElementById('newName').value=""; document.getElementById('newPrice').value=""; document.getElementById('newStock').value="";
-  alert("✅ Producto agregado");
-}
-
-function renderInv(){
-  const cont = document.getElementById('invList'); cont.innerHTML = "";
-  state.menu.forEach((p, idx) => {
-    const row = document.createElement('div');
-    row.style = "border-bottom:1px solid #e2e8f0;padding:8px 0;display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:.82rem";
-    row.innerHTML = `<div style="flex:1"><strong>${p.name}</strong><br><span style="color:#718096">${p.cat}</span></div>
-      <input type="number" value="${p.price}" style="width:72px;padding:4px;border:1px solid #cbd5e0;border-radius:5px" onchange="updProd(${idx},'price',this.value)">
-      <input type="number" value="${p.stock??''}" placeholder="∞" style="width:52px;padding:4px;border:1px solid #cbd5e0;border-radius:5px" onchange="updProd(${idx},'stock',this.value)">
-      <button onclick="delProd(${idx})" style="background:#fed7d7;color:var(--busy);border:none;padding:4px 7px;border-radius:5px">✕</button>`;
-    cont.appendChild(row);
+function descargarBalanceCSV(){
+  const per=document.getElementById('repPeriodo').value;
+  const lista=getVentasFiltradas();
+  if(!lista.length)return alert("No hay ventas en este periodo para exportar.");
+  let ef=0,tr=0,tj=0;
+  let csv="\uFEFFFecha;Hora;Factura;Mesa;Metodo_Pago;Cajero;Productos;Estado;Total\n";
+  lista.forEach(v=>{
+    const prods=(v.items||[]).map(i=>`${i.qty}x ${i.name}`).join(" | ");
+    const est=v.anulada?"ANULADA":"VALIDA";
+    if(!v.anulada){if(v.pago==="Efectivo")ef+=v.total;else if(v.pago==="Tarjeta")tj+=v.total;else tr+=v.total;}
+    csv+=`${v.fecha};${v.hora};${v.id};${v.mesa};${v.pago};${v.cajero};"${prods}";${est};${v.anulada?0:v.total}\n`;
   });
+  csv+=`\nRESUMEN CONTABLE (${per.toUpperCase()});;;;;;;;\nTotal Efectivo;;;;;;;;${ef}\nTotal Transferencia;;;;;;;;${tr}\nTotal Tarjeta;;;;;;;;${tj}\nTOTAL GENERAL VALIDADO;;;;;;;;${ef+tr+tj}\n`;
+  const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");a.href=url;a.download=`Balance_FrutaBendita_${per}_${hoyISO()}.csv`;
+  document.body.appendChild(a);a.click();document.body.removeChild(a);
 }
-function updProd(idx, field, val){
-  if(field==='price') state.menu[idx].price = parseInt(val)||0;
-  if(field==='stock') state.menu[idx].stock = val==="" ? null : parseInt(val);
-  syncSave('menu'); refreshUI();
-}
-function delProd(idx){ if(confirm("¿Eliminar producto?")){ state.menu.splice(idx,1); syncSave('menu'); refreshUI(); } }
 
-// EQUIPO CON PIN OCULTO
-function addUser(){
-  const name = document.getElementById('empName').value.trim();
-  const role = document.getElementById('empRole').value;
-  const pin = document.getElementById('empPin').value.trim();
-  if(!name || pin.length!==4) return alert("Ingresa nombre y un PIN de 4 dígitos.");
-  if(state.users.some(u=>u.pin===pin)) return alert("Ese PIN ya está en uso.");
-  state.users.push({ id:"u"+Date.now(), name, role, pin });
-  syncSave('users'); renderTeam();
-  document.getElementById('empName').value=""; document.getElementById('empPin').value="";
-}
-function renderTeam(){
-  const cont = document.getElementById('teamList'); cont.innerHTML = "";
-  state.users.forEach((u, idx) => {
-    const r = document.createElement('div');
-    r.style = "display:flex;justify-content:space-between;align-items:center;padding:7px;background:var(--crema);border-radius:8px;margin-bottom:6px;font-size:.85rem";
-    r.innerHTML = `<span><strong>${u.name}</strong> (${u.role}) • PIN: <b>••••</b></span>
-      ${u.id!=='u1'?`<button onclick="delUser(${idx})" style="background:#fed7d7;color:var(--busy);border:none;padding:4px 8px;border-radius:5px">Eliminar</button>`:''}`;
-    cont.appendChild(r);
-  });
-}
-function delUser(idx){ state.users.splice(idx,1); syncSave('users'); renderTeam(); }
-
-function waTicket(){
-  const waHost = ["wa", "me"].join(".");
-  window.open("https://" + waHost + "/?text=" + encodeURIComponent(lastTicket), "_blank");
-}
+function addProduct(){const cat=document.getElementById('newCat').value.trim(),name=document.getElementById('newName').value.trim(),price=parseInt(document.getElementById('newPrice').value),stVal=document.getElementById('newStock').value.trim();if(!cat||!name||isNaN(price))return alert("Completa datos.");state.menu.push({id:"p"+Date.now(),cat,name,price,stock:stVal===""?null:parseInt(stVal)});syncSave('menu');refreshUI();document.getElementById('newName').value="";document.getElementById('newPrice').value="";document.getElementById('newStock').value="";alert("✅ Agregado");}
+function renderInv(){const cont=document.getElementById('invList');cont.innerHTML="";state.menu.forEach((p,idx)=>{const row=document.createElement('div');row.style="border-bottom:1px solid #e2e8f0;padding:8px 0;display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:.82rem";row.innerHTML=`<div style="flex:1"><strong>${p.name}</strong><br><span style="color:#718096">${p.cat}</span></div><input type="number" value="${p.price}" style="width:72px;padding:4px;border:1px solid #cbd5e0;border-radius:5px" onchange="updProd(${idx},'price',this.value)"><input type="number" value="${p.stock??''}" placeholder="∞" style="width:52px;padding:4px;border:1px solid #cbd5e0;border-radius:5px" onchange="updProd(${idx},'stock',this.value)"><button onclick="delProd(${idx})" style="background:#fed7d7;color:var(--busy);border:none;padding:4px 7px;border-radius:5px">✕</button>`;cont.appendChild(row);});}
+function updProd(idx,f,v){if(f==='price')state.menu[idx].price=parseInt(v)||0;if(f==='stock')state.menu[idx].stock=v===""?null:parseInt(v);syncSave('menu');refreshUI();}
+function delProd(idx){if(confirm("¿Eliminar?")){state.menu.splice(idx,1);syncSave('menu');refreshUI();}}
+function addUser(){const name=document.getElementById('empName').value.trim(),role=document.getElementById('empRole').value,pin=document.getElementById('empPin').value.trim();if(!name||pin.length!==4)return alert("Nombre y PIN 4 dígitos.");if(state.users.some(u=>u.pin===pin))return alert("PIN en uso.");state.users.push({id:"u"+Date.now(),name,role,pin});syncSave('users');renderTeam();document.getElementById('empName').value="";document.getElementById('empPin').value="";}
+function renderTeam(){const cont=document.getElementById('teamList');cont.innerHTML="";state.users.forEach((u,idx)=>{const r=document.createElement('div');r.style="display:flex;justify-content:space-between;align-items:center;padding:7px;background:var(--crema);border-radius:8px;margin-bottom:6px;font-size:.85rem";r.innerHTML=`<span><strong>${u.name}</strong> (${u.role}) • PIN: <b>••••</b></span>${u.id!=='u1'?`<button onclick="delUser(${idx})" style="background:#fed7d7;color:var(--busy);border:none;padding:4px 8px;border-radius:5px">Eliminar</button>`:''}`;cont.appendChild(r);});}
+function delUser(idx){state.users.splice(idx,1);syncSave('users');renderTeam();}
+function waTicket(){const waHost=["wa","me"].join(".");window.open("https://"+waHost+"/?text="+encodeURIComponent(lastTicket),"_blank");}
 
 refreshUI();
 initFirebase();
