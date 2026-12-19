@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Fruta Bendita POS</title>
 <style>
-:root{--rosa:#F2A2A8;--rosa2:#d96b74;--menta:#8BC4BC;--menta2:#55968d;--crema:#FDF6F0;--txt:#2D3748;--bg:#fff;--gris:#edf2f7;--ok:#38b2ac;--busy:#e53e3e}
+:root{--rosa:#F2A2A8;--rosa2:#d96b74;--menta:#8BC4BC;--menta2:#55968d;--crema:#FDF6F0;--txt:#2D3748;--gris:#edf2f7;--ok:#38b2ac;--busy:#e53e3e}
 *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
 body{background:var(--crema);color:var(--txt);display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 #loginScreen{position:fixed;inset:0;background:linear-gradient(160deg,var(--menta),var(--menta2));z-index:2000;display:flex;justify-content:center;align-items:center;padding:16px}
@@ -50,9 +50,13 @@ header{background:var(--menta);color:#fff;padding:10px 14px;display:flex;justify
 .chip{padding:7px 11px;border-radius:16px;border:1px solid #cbd5e0;background:var(--gris);font-size:.82rem;font-weight:600;margin:3px;cursor:pointer}
 .chip.sel{background:var(--rosa2);color:#fff;border-color:var(--rosa2)}
 .ticket{font-family:monospace;background:#f7fafc;padding:10px;border:1px dashed #cbd5e0;white-space:pre-wrap;font-size:.8rem;margin:8px 0}
-.admin-tabs{display:flex;gap:6px;margin-bottom:10px}
-.a-tab{flex:1;padding:8px;border:none;border-radius:8px;background:var(--gris);font-weight:700;font-size:.8rem;cursor:pointer}
+.admin-tabs{display:flex;gap:5px;margin-bottom:10px;overflow-x:auto}
+.a-tab{flex:1;padding:8px 6px;border:none;border-radius:8px;background:var(--gris);font-weight:700;font-size:.78rem;cursor:pointer;white-space:nowrap}
 .a-tab.active{background:var(--menta2);color:#fff}
+.bar-row{margin:7px 0;font-size:.8rem}
+.bar-bg{background:var(--gris);height:12px;border-radius:6px;overflow:hidden;margin-top:3px}
+.bar-fill{background:linear-gradient(90deg,var(--menta2),var(--rosa2));height:100%;border-radius:6px}
+.fac-row{border-bottom:1px solid #e2e8f0;padding:8px 0;display:flex;justify-content:space-between;align-items:center;font-size:.8rem}
 </style>
 </head>
 <body>
@@ -70,7 +74,6 @@ header{background:var(--menta);color:#fff;padding:10px 14px;display:flex;justify
       <button class="key-btn" onclick="pPin('7')">7</button><button class="key-btn" onclick="pPin('8')">8</button><button class="key-btn" onclick="pPin('9')">9</button>
       <button class="key-btn" style="font-size:.85rem;color:var(--busy)" onclick="cPin()">Borrar</button><button class="key-btn" onclick="pPin('0')">0</button><button class="key-btn" style="background:var(--menta);color:#fff" onclick="okPin()">OK</button>
     </div>
-    <div style="margin-top:10px;font-size:.7rem;color:#a0aec0">Claves: Admin <b>1234</b> | Cajero <b>2222</b> | Mesero <b>3333</b></div>
   </div>
 </div>
 
@@ -129,16 +132,36 @@ header{background:var(--menta);color:#fff;padding:10px 14px;display:flex;justify
   </div>
 
   <div id="vAdmin" class="view">
-    <div class="admin-tabs" id="adminTabsBar">
+    <div class="admin-tabs">
       <button class="a-tab active" onclick="showAdminSub('subCaja',this)">📊 Caja</button>
+      <button class="a-tab" id="tabBtnRep" onclick="showAdminSub('subRep',this)">📈 Reportes</button>
       <button class="a-tab" id="tabBtnInv" onclick="showAdminSub('subInv',this)">📦 Menú/Stock</button>
       <button class="a-tab" id="tabBtnTeam" onclick="showAdminSub('subTeam',this)">👥 Equipo</button>
     </div>
 
     <div id="subCaja" class="admin-sub box">
-      <h3>📊 Caja del Turno</h3>
+      <h3>📊 Control de Caja</h3>
+      <div id="cajaEstadoBox" style="margin:8px 0"></div>
       <div id="cajaTxt" class="ticket"></div>
-      <button id="btnResetCaja" class="btn-full" style="background:var(--busy)" onclick="resetCaja()">🔄 Cerrar y Reiniciar Caja</button>
+      <div id="facturasTurnoList" style="margin-top:10px"></div>
+    </div>
+
+    <div id="subRep" class="admin-sub" style="display:none">
+      <div class="box">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <h3>📈 Ventas y Rotación</h3>
+          <select id="repPeriodo" onchange="renderReportes()" style="padding:6px;border-radius:8px;border:1px solid #cbd5e0;font-weight:700">
+            <option value="dia">Hoy (Día)</option>
+            <option value="mes">Este Mes</option>
+            <option value="anio">Este Año</option>
+          </select>
+        </div>
+        <div id="repResumen" style="background:var(--crema);padding:10px;border-radius:10px;font-weight:700;margin-bottom:10px"></div>
+        <h4>📊 Gráfico de Ventas</h4>
+        <div id="repGrafico" style="margin-bottom:14px"></div>
+        <h4>🏆 Top Productos Más Vendidos</h4>
+        <div id="repTop"></div>
+      </div>
     </div>
 
     <div id="subInv" class="admin-sub" style="display:none">
@@ -181,7 +204,7 @@ header{background:var(--menta);color:#fff;padding:10px 14px;display:flex;justify
   <button class="n-btn active" id="navMesas" onclick="goTab('vMesas')"><span class="n-ico">🪑</span><span>Mesas</span></button>
   <button class="n-btn" id="navMenu" onclick="goTab('vMenu')"><span class="n-ico">🍨</span><span>Menú</span></button>
   <button class="n-btn" id="navCuenta" onclick="goTab('vCuenta')"><span class="n-ico">🧾</span><span>Cuenta</span><span class="c-badge" id="bCuenta">0</span></button>
-  <button class="n-btn" id="navAdmin" onclick="goTab('vAdmin')"><span class="n-ico">⚙️</span><span>Admin/Caja</span></button>
+  <button class="n-btn" id="navAdmin" onclick="goTab('vAdmin')"><span class="n-ico">⚙️</span><span>Caja/Admin</span></button>
 </nav>
 
 <div class="modal" id="mCustom">
@@ -209,7 +232,7 @@ header{background:var(--menta);color:#fff;padding:10px 14px;display:flex;justify
 
 <script>
 const defaultUsers = [
-  { id: "u1", name: "Administrador", role: "admin", pin: "1234" },
+  { id: "u1", name: "Administrador", role: "admin", pin: "5647" },
   { id: "u2", name: "Cajero", role: "cajero", pin: "2222" },
   { id: "u3", name: "Mesero 1", role: "mesero", pin: "3333" }
 ];
@@ -284,7 +307,8 @@ let state = {
   users: JSON.parse(localStorage.getItem('fb_users')) || defaultUsers,
   menu: JSON.parse(localStorage.getItem('fb_menu')) || defaultMenu,
   cuentas: JSON.parse(localStorage.getItem('fb_cuentas')) || {},
-  ventas: JSON.parse(localStorage.getItem('fb_ventas')) || []
+  ventas: JSON.parse(localStorage.getItem('fb_ventas')) || [],
+  caja: JSON.parse(localStorage.getItem('fb_caja')) || { abierta: false, base: 0, apertura: "", cajero: "" }
 };
 
 mesasList.forEach(m => { if(!state.cuentas[m]) state.cuentas[m] = { items:[], cliente:"", llevar: m==="Domicilio", pago:"Efectivo" }; });
@@ -323,8 +347,11 @@ function initFirebase() {
             db.ref('frutabendita').set(state);
           } else {
             state.users = val.users || defaultUsers;
+            const adm = state.users.find(u => u.id === "u1");
+            if (adm && adm.pin === "1234") { adm.pin = "5647"; syncSave('users'); }
             state.menu = val.menu || defaultMenu;
             state.ventas = val.ventas || [];
+            state.caja = val.caja || { abierta: false, base: 0, apertura: "", cajero: "" };
             state.cuentas = val.cuentas || {};
             mesasList.forEach(m => {
               if (!state.cuentas[m]) state.cuentas[m] = { items:[], cliente:"", llevar: m==="Domicilio", pago:"Efectivo" };
@@ -332,12 +359,8 @@ function initFirebase() {
             });
             refreshUI();
           }
-        }, err => {
-          document.getElementById('cloudStatus').innerText = "🟡 Modo local";
-        });
-      } catch(e) {
-        document.getElementById('cloudStatus').innerText = "🟡 Modo local";
-      }
+        }, err => { document.getElementById('cloudStatus').innerText = "🟡 Modo local"; });
+      } catch(e) { document.getElementById('cloudStatus').innerText = "🟡 Modo local"; }
     };
     document.head.appendChild(s2);
   };
@@ -364,14 +387,16 @@ function okPin(){
   document.getElementById('zonaCobro').style.display = isMesero ? 'none' : 'block';
   document.getElementById('btnAnular').style.display = isMesero ? 'none' : 'inline-block';
   document.getElementById('navAdmin').style.display = isMesero ? 'none' : 'flex';
-  document.getElementById('btnResetCaja').style.display = isAdmin ? 'block' : 'none';
+  document.getElementById('tabBtnRep').style.display = isAdmin ? 'block' : 'none';
   document.getElementById('tabBtnInv').style.display = isAdmin ? 'block' : 'none';
   document.getElementById('tabBtnTeam').style.display = isAdmin ? 'block' : 'none';
   goTab('vMesas');
 }
 function logout(){ userAct=null; document.getElementById('loginScreen').style.display='flex'; }
 
-function money(n){ return "$" + Number(n).toLocaleString('es-CO'); }
+function money(n){ return "$" + Number(n||0).toLocaleString('es-CO'); }
+function hoyISO(){ return new Date().toLocaleDateString('en-CA'); }
+
 function goTab(id){
   document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
   document.querySelectorAll('.n-btn').forEach(b=>b.classList.remove('active'));
@@ -387,10 +412,11 @@ function showAdminSub(id,btn){
   document.querySelectorAll('.a-tab').forEach(b=>b.classList.remove('active'));
   document.getElementById(id).style.display='block';
   btn.classList.add('active');
+  refreshUI();
 }
 
 function refreshUI(){
-  renderMesas(); renderCats(); renderMenu(); renderCuenta(); renderCaja(); renderInv(); renderTeam();
+  renderMesas(); renderCats(); renderMenu(); renderCuenta(); renderCaja(); renderReportes(); renderInv(); renderTeam();
 }
 
 function renderMesas(){
@@ -483,15 +509,17 @@ function renderCuenta(){
   document.getElementById('chkLlevar').checked = !!c.llevar;
   document.getElementById('selPago').value = c.pago || "Efectivo";
 
+  const isMesero = userAct && userAct.role === 'mesero';
   const list = document.getElementById('cartList'); list.innerHTML = "";
   let sub = 0, unids = 0;
   c.items.forEach((it, idx) => {
     sub += it.price * it.qty; unids += it.qty;
     const r = document.createElement('div'); r.className = 'c-row';
+    const minusBtn = isMesero ? '' : `<button class="q-btn" onclick="modQty(${idx},-1)">-</button>`;
     r.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center">
       <strong>${it.name}</strong>
       <div style="display:flex;align-items:center;gap:6px">
-        <button class="q-btn" onclick="modQty(${idx},-1)">-</button><span>${it.qty}</span><button class="q-btn" onclick="modQty(${idx},1)">+</button>
+        ${minusBtn}<span>${it.qty}</span><button class="q-btn" onclick="modQty(${idx},1)">+</button>
         <strong style="min-width:58px;text-align:right">${money(it.price*it.qty)}</strong>
       </div></div>
       ${it.note?`<div style="font-size:.75rem;color:var(--menta2)">📝 ${it.note}</div>`:''}`;
@@ -506,12 +534,14 @@ function renderCuenta(){
 }
 
 function modQty(idx, d){
+  if (d < 0 && userAct && userAct.role === 'mesero') return alert("Solo el Cajero o Administrador puede restar/eliminar productos.");
   state.cuentas[mesaAct].items[idx].qty += d;
   if(state.cuentas[mesaAct].items[idx].qty <= 0) state.cuentas[mesaAct].items.splice(idx,1);
   syncSave('cuentas'); renderCuenta(); renderMesas();
 }
 
 function anularMesa(){
+  if(userAct && userAct.role === 'mesero') return alert("No tienes permiso para anular pedidos.");
   if(confirm("¿Anular pedido de " + mesaAct + "?")){
     state.cuentas[mesaAct] = { items:[], cliente:"", llevar: mesaAct==="Domicilio", pago:"Efectivo" };
     syncSave('cuentas'); renderCuenta(); renderMesas();
@@ -530,22 +560,32 @@ function comandaCocina(){
 }
 
 function cobrar(){
+  if (!state.caja || !state.caja.abierta) {
+    alert("⚠️ Primero debes ABRIR CAJA con tu base inicial en la pestaña Caja/Admin.");
+    goTab('vAdmin');
+    return;
+  }
   const c = state.cuentas[mesaAct];
   if(!c.items || !c.items.length) return alert("Agrega productos.");
   let sub = 0, unids = 0, det = "";
+  const itemsVendidos = [];
   c.items.forEach(i => {
     sub += i.price * i.qty; unids += i.qty;
     det += `${i.qty}x ${i.name} ${money(i.price*i.qty)}\n${i.note?'  * '+i.note+'\n':''}`;
+    itemsVendidos.push({ name: i.name, qty: i.qty, total: i.price * i.qty });
     const prod = state.menu.find(p => p.id === i.prodId);
     if(prod && prod.stock !== null && prod.stock !== undefined) prod.stock = Math.max(0, prod.stock - i.qty);
   });
   const emp = c.llevar ? unids * 1000 : 0, tot = sub + emp;
-  const hora = new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'});
+  const ahora = new Date();
+  const hora = ahora.toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'});
+  const fecha = hoyISO();
+  const facId = "F-" + String(state.ventas.length + 1).padStart(4, '0');
 
-  state.ventas.push({ hora, mesa: mesaAct, pago: c.pago, total: tot, cajero: userAct.name });
+  state.ventas.push({ id: facId, fecha, hora, mesa: mesaAct, pago: c.pago, total: tot, cajero: userAct.name, items: itemsVendidos, anulada: false, turnoId: state.caja.apertura });
   syncSave('ventas'); syncSave('menu');
 
-  lastTicket = `==== FRUTA BENDITA ====\n${hora} | ${mesaAct}\nCajero: ${userAct.name} | ${c.pago}\n-----------------------\n${det}-----------------------\n${c.llevar?'Empaque: '+money(emp)+'\n':''}TOTAL: ${money(tot)}\n¡Gracias por su compra!`;
+  lastTicket = `==== FRUTA BENDITA ====\nFactura: ${facId}\n${fecha} ${hora} | ${mesaAct}\nCajero: ${userAct.name} | ${c.pago}\n-----------------------\n${det}-----------------------\n${c.llevar?'Empaque: '+money(emp)+'\n':''}TOTAL: ${money(tot)}\n¡Gracias por su compra!`;
   document.getElementById('tTitle').innerText = "✅ Venta Cobrada";
   document.getElementById('tBody').innerText = lastTicket;
   document.getElementById('mTicket').style.display = 'flex';
@@ -554,21 +594,146 @@ function cobrar(){
   syncSave('cuentas'); refreshUI();
 }
 
+// APERTURA Y CUADRE DE CAJA
+function abrirCaja(){
+  const val = parseInt(document.getElementById('inpBaseCaja').value);
+  if(isNaN(val) || val < 0) return alert("Ingresa un monto base válido (puede ser 0).");
+  const stamp = hoyISO() + " " + new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'});
+  state.caja = { abierta: true, base: val, apertura: stamp, cajero: userAct.name };
+  syncSave('caja'); renderCaja();
+  alert("✅ Caja abierta con base de " + money(val));
+}
+
+function cerrarCuadreCaja(){
+  const contado = parseInt(document.getElementById('inpEfectivoContado').value);
+  if(isNaN(contado) || contado < 0) return alert("Ingresa el efectivo total contado en caja.");
+  const vTurno = state.ventas.filter(v => !v.anulada && v.turnoId === state.caja.apertura);
+  let ef=0, tr=0, tj=0;
+  vTurno.forEach(v => { if(v.pago==="Efectivo") ef+=v.total; else if(v.pago==="Tarjeta") tj+=v.total; else tr+=v.total; });
+  const esperadoEf = (state.caja.base || 0) + ef;
+  const dif = contado - esperadoEf;
+  const estadoCuadre = dif === 0 ? "✅ CUADRE EXACTO" : (dif > 0 ? `⚠️ SOBRANTE: +${money(dif)}` : `🚨 FALTANTE: ${money(dif)}`);
+
+  lastTicket = `=== CIERRE Y CUADRE DE CAJA ===\nApertura: ${state.caja.apertura}\nCajero: ${userAct.name}\n-------------------------------\nBase Inicial:      ${money(state.caja.base)}\nVentas Efectivo:   ${money(ef)}\nVentas Transf.:    ${money(tr)}\nVentas Tarjeta:    ${money(tj)}\nTOTAL VENTAS:      ${money(ef+tr+tj)}\n-------------------------------\nEfectivo Esperado: ${money(esperadoEf)}\nEfectivo Contado:  ${money(contado)}\nRESULTADO: ${estadoCuadre}`;
+
+  document.getElementById('tTitle').innerText = "🔒 Cierre de Caja";
+  document.getElementById('tBody').innerText = lastTicket;
+  document.getElementById('mTicket').style.display = 'flex';
+
+  state.caja = { abierta: false, base: 0, apertura: "", cajero: "" };
+  syncSave('caja'); renderCaja();
+}
+
 function renderCaja(){
-  let tot=0, ef=0, tr=0, tj=0, txt="=== VENTAS DEL DÍA ===\n\n";
-  state.ventas.forEach((v,i) => {
-    tot+=v.total;
+  const box = document.getElementById('cajaEstadoBox');
+  const isAdmin = userAct && userAct.role === 'admin';
+  if (!state.caja || !state.caja.abierta) {
+    box.innerHTML = `<div style="background:#fff5f5;border:1px solid var(--busy);padding:10px;border-radius:10px">
+      <strong style="color:var(--busy)">🔴 CAJA CERRADA</strong>
+      <p style="font-size:.8rem;margin:4px 0">Ingresa la base inicial de efectivo para comenzar a cobrar:</p>
+      <input type="number" id="inpBaseCaja" class="inp" placeholder="Monto base (ej. 100000)">
+      <button class="btn-full" style="background:var(--menta2);margin-top:0" onclick="abrirCaja()">🔓 Abrir Caja</button>
+    </div>`;
+    document.getElementById('cajaTxt').innerText = "Abre caja para iniciar el registro del turno.";
+    document.getElementById('facturasTurnoList').innerHTML = "";
+    return;
+  }
+
+  const vTurno = state.ventas.filter(v => v.turnoId === state.caja.apertura);
+  let ef=0, tr=0, tj=0;
+  vTurno.filter(v=>!v.anulada).forEach(v => {
     if(v.pago==="Efectivo") ef+=v.total; else if(v.pago==="Tarjeta") tj+=v.total; else tr+=v.total;
-    txt += `#${i+1} [${v.hora}] ${v.mesa}: ${money(v.total)} (${v.pago})\n`;
   });
-  txt += `\n-----------------------\nEfectivo: ${money(ef)}\nTransferencia: ${money(tr)}\nTarjeta: ${money(tj)}\nTOTAL CAJA: ${money(tot)}`;
-  document.getElementById('cajaTxt').innerText = state.ventas.length ? txt : "Sin ventas aún.";
+
+  box.innerHTML = `<div style="background:#e6fffa;border:1px solid var(--ok);padding:10px;border-radius:10px">
+    <strong style="color:var(--menta2)">🟢 CAJA ABIERTA (${state.caja.apertura})</strong>
+    <div style="font-size:.82rem;margin:4px 0">Base inicial: <b>${money(state.caja.base)}</b> • Cajero: ${state.caja.cajero}</div>
+    <input type="number" id="inpEfectivoContado" class="inp" placeholder="Efectivo contado al cierre ($)" style="margin-top:6px">
+    <button class="btn-full" style="background:var(--busy);margin-top:0" onclick="cerrarCuadreCaja()">🔒 Cerrar Caja y Hacer Cuadre</button>
+  </div>`;
+
+  document.getElementById('cajaTxt').innerText = `Base: ${money(state.caja.base)} | Efectivo: ${money(ef)}\nTransf: ${money(tr)} | Tarjeta: ${money(tj)}\nTOTAL VENTAS TURNO: ${money(ef+tr+tj)}`;
+
+  const fList = document.getElementById('facturasTurnoList');
+  fList.innerHTML = "<h4>🧾 Facturas del Turno</h4>";
+  vTurno.slice().reverse().forEach(v => {
+    const idxGlobal = state.ventas.findIndex(x => x.id === v.id);
+    const btnAnul = (isAdmin && !v.anulada) ? `<button onclick="anularFactura(${idxGlobal})" style="background:#fed7d7;color:var(--busy);border:none;padding:4px 7px;border-radius:5px;font-weight:700">Anular</button>` : '';
+    fList.innerHTML += `<div class="fac-row" style="${v.anulada?'text-decoration:line-through;opacity:.5':''}">
+      <span><b>${v.id}</b> [${v.hora}] ${v.mesa} (${v.pago})<br><b>${money(v.total)}</b> ${v.anulada?'(ANULADA)':''}</span>
+      ${btnAnul}
+    </div>`;
+  });
 }
 
-function resetCaja(){
-  if(confirm("¿Cerrar turno y reiniciar caja a $0?")){ state.ventas = []; syncSave('ventas'); renderCaja(); }
+function anularFactura(idx){
+  if(!userAct || userAct.role !== 'admin') return alert("Solo el Administrador puede anular facturas.");
+  if(confirm("¿Anular esta factura? Se descontará de las ventas y se devolverá el stock.")){
+    const v = state.ventas[idx];
+    v.anulada = true;
+    (v.items || []).forEach(it => {
+      const p = state.menu.find(x => x.name === it.name);
+      if(p && p.stock !== null && p.stock !== undefined) p.stock += it.qty;
+    });
+    syncSave('ventas'); syncSave('menu'); renderCaja();
+  }
 }
 
+// REPORTES, GRÁFICOS Y TOP ROTACIÓN (SOLO ADMIN)
+function renderReportes(){
+  const per = document.getElementById('repPeriodo').value;
+  const hoy = hoyISO(); // YYYY-MM-DD
+  const mesAct = hoy.slice(0,7); // YYYY-MM
+  const anioAct = hoy.slice(0,4); // YYYY
+
+  const filtradas = state.ventas.filter(v => {
+    if(v.anulada) return false;
+    const f = v.fecha || hoy;
+    if(per === 'dia') return f === hoy;
+    if(per === 'mes') return f.startsWith(mesAct);
+    return f.startsWith(anioAct);
+  });
+
+  const totalDinero = filtradas.reduce((a,b)=>a+b.total, 0);
+  document.getElementById('repResumen').innerHTML = `Facturas válidas: ${filtradas.length} <br> Total vendido: <span style="color:var(--rosa2);font-size:1.15rem">${money(totalDinero)}</span>`;
+
+  // Agrupar para gráfico
+  const grupos = {};
+  filtradas.forEach(v => {
+    let clave = v.fecha || hoy;
+    if(per === 'dia') clave = (v.hora || '00:00').slice(0,2) + ":00";
+    if(per === 'anio') clave = (v.fecha || hoy).slice(0,7);
+    grupos[clave] = (grupos[clave] || 0) + v.total;
+  });
+
+  const graf = document.getElementById('repGrafico'); graf.innerHTML = "";
+  const keys = Object.keys(grupos).sort();
+  const maxVal = Math.max(...Object.values(grupos), 1);
+  if(!keys.length) graf.innerHTML = "<p style='font-size:.8rem;color:#718096'>Sin datos en este periodo.</p>";
+  keys.forEach(k => {
+    const pct = Math.round((grupos[k] / maxVal) * 100);
+    graf.innerHTML += `<div class="bar-row"><div style="display:flex;justify-content:space-between"><span>${k}</span><b>${money(grupos[k])}</b></div>
+      <div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div></div>`;
+  });
+
+  // Top productos rotación
+  const prodMap = {};
+  filtradas.forEach(v => {
+    (v.items || []).forEach(it => {
+      if(!prodMap[it.name]) prodMap[it.name] = { qty: 0, total: 0 };
+      prodMap[it.name].qty += it.qty;
+      prodMap[it.name].total += it.total;
+    });
+  });
+  const topArr = Object.entries(prodMap).sort((a,b) => b[1].qty - a[1].qty).slice(0, 10);
+  const topDiv = document.getElementById('repTop'); topDiv.innerHTML = "";
+  if(!topArr.length) topDiv.innerHTML = "<p style='font-size:.8rem;color:#718096'>Sin productos vendidos aún.</p>";
+  topArr.forEach(([nombre, info], i) => {
+    topDiv.innerHTML += `<div class="fac-row"><span><b>#${i+1}</b> ${nombre}</span><span><b>${info.qty} und.</b> (${money(info.total)})</span></div>`;
+  });
+}
+
+// INVENTARIO Y PRECIOS
 function addProduct(){
   const cat = document.getElementById('newCat').value.trim();
   const name = document.getElementById('newName').value.trim();
@@ -600,6 +765,7 @@ function updProd(idx, field, val){
 }
 function delProd(idx){ if(confirm("¿Eliminar producto?")){ state.menu.splice(idx,1); syncSave('menu'); refreshUI(); } }
 
+// EQUIPO CON PIN OCULTO
 function addUser(){
   const name = document.getElementById('empName').value.trim();
   const role = document.getElementById('empRole').value;
@@ -615,7 +781,7 @@ function renderTeam(){
   state.users.forEach((u, idx) => {
     const r = document.createElement('div');
     r.style = "display:flex;justify-content:space-between;align-items:center;padding:7px;background:var(--crema);border-radius:8px;margin-bottom:6px;font-size:.85rem";
-    r.innerHTML = `<span><strong>${u.name}</strong> (${u.role}) • PIN: <b>${u.pin}</b></span>
+    r.innerHTML = `<span><strong>${u.name}</strong> (${u.role}) • PIN: <b>••••</b></span>
       ${u.id!=='u1'?`<button onclick="delUser(${idx})" style="background:#fed7d7;color:var(--busy);border:none;padding:4px 8px;border-radius:5px">Eliminar</button>`:''}`;
     cont.appendChild(r);
   });
