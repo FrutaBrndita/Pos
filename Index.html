@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Fruta Bendita POS Cloud</title>
+<script src="https://gstatic.com"></script>
+<script src="https://gstatic.com"></script>
+<style>
+:root{--rosa:#F2A2A8;--rosa2:#d96b74;--menta:#8BC4BC;--menta2:#55968d;--crema:#FDF6F0;--txt:#2D3748;--bg:#fff;--gris:#edf2f7;--ok:#38b2ac;--busy:#e53e3e}
+*{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+body{background:var(--crema);color:var(--txt);display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+#loginScreen{position:fixed;inset:0;background:linear-gradient(160deg,var(--menta),var(--menta2));z-index:2000;display:flex;justify-content:center;align-items:center;padding:16px}
+.login-card{background:#fff;padding:22px;border-radius:20px;width:100%;max-width:330px;text-align:center;box-shadow:0 10px 25px rgba(0,0,0,.2)}
+.pin-dots{display:flex;justify-content:center;gap:12px;margin:16px 0}
+.pin-dot{width:15px;height:15px;border-radius:50%;border:2px solid var(--menta2)}
+.pin-dot.filled{background:var(--rosa2);border-color:var(--rosa2)}
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.key-btn{background:var(--gris);border:none;padding:14px;border-radius:12px;font-size:1.25rem;font-weight:700;cursor:pointer}
+.key-btn:active{background:var(--menta);color:#fff}
+header{background:var(--menta);color:#fff;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;flex-shrink:0}
+.badge{background:rgba(255,255,255,.25);padding:3px 9px;border-radius:12px;font-size:.75rem;font-weight:700;display:inline-block}
+.btn-top{background:#fff;color:var(--rosa2);border:none;padding:6px 10px;border-radius:8px;font-weight:700;font-size:.8rem;cursor:pointer}
+.main{flex:1;overflow-y:auto;padding:12px;padding-bottom:80px}
+.view{display:none}.view.active{display:block}
+.tables-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:10px}
+@media(min-width:650px){.tables-grid{grid-template-columns:repeat(4,1fr)}.prod-list{grid-template-columns:repeat(2,1fr)}}
+.t-card{background:#fff;border-radius:14px;padding:12px;border:2.5px solid var(--ok);min-height:105px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer}
+.t-card.ocupada{border-color:var(--busy);background:#fff5f5}
+.t-card.sel{box-shadow:0 0 0 3px var(--menta2)}
+.t-tag{font-size:.68rem;font-weight:800;padding:2px 7px;border-radius:10px;color:#fff;background:var(--ok);align-self:flex-start}
+.ocupada .t-tag{background:var(--busy)}
+.cats-bar{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:8px}
+.cat-pill{padding:7px 12px;border-radius:18px;border:none;background:#fff;font-weight:700;font-size:.82rem;white-space:nowrap;cursor:pointer}
+.cat-pill.active{background:var(--rosa2);color:#fff}
+.inp{width:100%;padding:9px 12px;border:1.5px solid #cbd5e0;border-radius:10px;font-size:.9rem;margin-bottom:8px;outline:none}
+.prod-list{display:grid;grid-template-columns:1fr;gap:8px}
+.p-item{background:#fff;padding:11px;border-radius:11px;border-left:5px solid var(--menta);display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+.p-item.agotado{opacity:.5;border-left-color:var(--busy)}
+.box{background:#fff;border-radius:14px;padding:12px;margin-bottom:12px;box-shadow:0 2px 6px rgba(0,0,0,.05)}
+.c-row{background:var(--crema);padding:9px;border-radius:9px;margin-bottom:7px}
+.q-btn{background:var(--menta2);color:#fff;border:none;width:26px;height:26px;border-radius:6px;font-weight:700}
+.btn-full{width:100%;padding:12px;border:none;border-radius:10px;font-size:.95rem;font-weight:800;color:#fff;cursor:pointer;margin-top:8px}
+.b-nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #e2e8f0;display:flex;padding:6px 2px;padding-bottom:max(6px,env(safe-area-inset-bottom));z-index:100}
+.n-btn{flex:1;background:none;border:none;display:flex;flex-direction:column;align-items:center;font-size:.7rem;font-weight:700;color:#718096;cursor:pointer;position:relative}
+.n-btn.active{color:var(--rosa2)}
+.n-ico{font-size:1.25rem}
+.c-badge{position:absolute;top:-2px;right:20%;background:var(--busy);color:#fff;font-size:.65rem;padding:1px 5px;border-radius:9px}
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);justify-content:center;align-items:center;padding:14px;z-index:1500}
+.m-card{background:#fff;border-radius:15px;padding:16px;width:100%;max-width:400px;max-height:85vh;overflow-y:auto}
+.chip{padding:7px 11px;border-radius:16px;border:1px solid #cbd5e0;background:var(--gris);font-size:.82rem;font-weight:600;margin:3px;cursor:pointer}
+.chip.sel{background:var(--rosa2);color:#fff;border-color:var(--rosa2)}
+.ticket{font-family:monospace;background:#f7fafc;padding:10px;border:1px dashed #cbd5e0;white-space:pre-wrap;font-size:.8rem;margin:8px 0}
+.admin-tabs{display:flex;gap:6px;margin-bottom:10px}
+.a-tab{flex:1;padding:8px;border:none;border-radius:8px;background:var(--gris);font-weight:700;font-size:.8rem;cursor:pointer}
+.a-tab.active{background:var(--menta2);color:#fff}
+</style>
+</head>
+<body>
+
+<div id="loginScreen">
+  <div class="login-card">
+    <div style="font-size:2rem">🍨</div>
+    <h2 style="color:var(--rosa2)">FRUTA BENDITA</h2>
+    <p id="cloudStatus" style="font-size:.75rem;color:#38b2ac;font-weight:700;margin-top:2px">🟢 Conectando a Firebase...</p>
+    <div class="pin-dots" id="pinDots"><span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span></div>
+    <p id="loginErr" style="color:var(--busy);font-size:.8rem;height:16px;font-weight:700"></p>
+    <div class="keypad">
+      <button class="key-btn" onclick="pPin('1')">1</button><button class="key-btn" onclick="pPin('2')">2</button><button class="key-btn" onclick="pPin('3')">3</button>
+      <button class="key-btn" onclick="pPin('4')">4</button><button class="key-btn" onclick="pPin('5')">5</button><button class="key-btn" onclick="pPin('6')">6</button>
+      <button class="key-btn" onclick="pPin('7')">7</button><button class="key-btn" onclick="pPin('8')">8</button><button class="key-btn" onclick="pPin('9')">9</button>
+      <button class="key-btn" style="font-size:.85rem;color:var(--busy)" onclick="cPin()">Borrar</button><button class="key-btn" onclick="pPin('0')">0</button><button class="key-btn" style="background:var(--menta);color:#fff" onclick="okPin()">OK</button>
+    </div>
+    <div style="margin-top:10px;font-size:.7rem;color:#a0aec0">Claves: Admin <b>1234</b> | Cajero <b>2222</b> | Mesero <b>3333</b></div>
+  </div>
+</div>
+
+<header>
+  <div>
+    <strong>🍨 FRUTA BENDITA</strong><br>
+    <span class="badge" id="userBadge">--</span>
+    <span class="badge" id="syncBadge">☁️ En vivo</span>
+  </div>
+  <button class="btn-top" onclick="logout()">🔒 Salir</button>
+</header>
+
+<div class="main">
+  <div id="vMesas" class="view active">
+    <h3>🪑 Salón (14 Mesas + Barra + Domicilio)</h3>
+    <div class="tables-grid" id="tablesGrid"></div>
+  </div>
+
+  <div id="vMenu" class="view">
+    <div style="background:var(--rosa);color:#fff;padding:8px 12px;border-radius:10px;font-weight:700;font-size:.85rem;margin-bottom:8px;display:flex;justify-content:space-between">
+      <span>Mesa activa: <u id="lblMesa">Mesa 1</u></span>
+      <span onclick="goTab('vMesas')" style="cursor:pointer">Cambiar ▾</span>
+    </div>
+    <input class="inp" id="qSearch" placeholder="🔍 Buscar producto..." onkeyup="renderMenu()">
+    <div class="cats-bar" id="catsBar"></div>
+    <div class="prod-list" id="prodList"></div>
+  </div>
+
+  <div id="vCuenta" class="view">
+    <div class="box">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <h3 id="titCuenta">Mesa 1</h3>
+        <button id="btnAnular" onclick="anularMesa()" style="background:#fed7d7;color:var(--busy);border:none;padding:5px 9px;border-radius:6px;font-size:.75rem;font-weight:700">🗑️ Anular</button>
+      </div>
+      <input class="inp" id="inpCliente" placeholder="Cliente (opcional)" oninput="saveMeta()">
+      <label style="display:flex;justify-content:space-between;align-items:center;background:#fff5f5;padding:8px;border-radius:8px;border:1px solid var(--rosa);font-size:.85rem;font-weight:700;margin-bottom:10px">
+        <span>🥡 Para llevar (+$1.000 c/u)</span>
+        <input type="checkbox" id="chkLlevar" onchange="saveMeta();renderCuenta()">
+      </label>
+      <div id="cartList"></div>
+      <div style="border-top:2px dashed #e2e8f0;margin-top:10px;padding-top:8px">
+        <div style="display:flex;justify-content:space-between;font-size:.9rem"><span>Subtotal:</span><span id="txtSub">$0</span></div>
+        <div id="rowEmp" style="display:none;justify-content:space-between;font-size:.9rem;color:var(--busy)"><span>Empaque:</span><span id="txtEmp">$0</span></div>
+        <div style="display:flex;justify-content:space-between;font-size:1.2rem;font-weight:800;margin-top:4px"><span>TOTAL:</span><span id="txtTot">$0</span></div>
+      </div>
+      <button class="btn-full" style="background:var(--menta2)" onclick="comandaCocina()">👨‍🍳 Comanda Cocina</button>
+      <div id="zonaCobro">
+        <select class="inp" id="selPago" onchange="saveMeta()" style="margin-top:8px;font-weight:700">
+          <option value="Efectivo">💵 Efectivo</option>
+          <option value="Nequi / Daviplata">📲 Nequi / Daviplata</option>
+          <option value="Tarjeta">💳 Tarjeta</option>
+        </select>
+        <button class="btn-full" style="background:var(--rosa2)" onclick="cobrar()">✅ Cobrar y Cerrar Mesa</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="vAdmin" class="view">
+    <div class="admin-tabs" id="adminTabsBar">
+      <button class="a-tab active" onclick="showAdminSub('subCaja',this)">📊 Caja</button>
+      <button class="a-tab" id="tabBtnInv" onclick="showAdminSub('subInv',this)">📦 Menú/Stock</button>
+      <button class="a-tab" id="tabBtnTeam" onclick="showAdminSub('subTeam',this)">👥 Equipo</button>
+    </div>
+
+    <div id="subCaja" class="admin-sub box">
+      <h3>📊 Caja del Turno</h3>
+      <div id="cajaTxt" class="ticket"></div>
+      <button id="btnResetCaja" class="btn-full" style="background:var(--busy)" onclick="resetCaja()">🔄 Cerrar y Reiniciar Caja</button>
+    </div>
+
+    <div id="subInv" class="admin-sub" style="display:none">
+      <div class="box">
+        <h4>➕ Nuevo Producto / Categoría</h4>
+        <input class="inp" id="newCat" list="catDatalist" placeholder="Categoría (ej. Waffles, Bebidas...)" style="margin-top:6px">
+        <datalist id="catDatalist"></datalist>
+        <input class="inp" id="newName" placeholder="Nombre del producto">
+        <div style="display:flex;gap:6px">
+          <input class="inp" type="number" id="newPrice" placeholder="Precio ($)">
+          <input class="inp" type="number" id="newStock" placeholder="Stock (vacío = ilimitado)">
+        </div>
+        <button class="btn-full" style="background:var(--menta2);margin-top:0" onclick="addProduct()">Guardar Producto</button>
+      </div>
+      <div class="box">
+        <h4>✏️ Editar Precios e Inventario</h4>
+        <div id="invList" style="margin-top:8px"></div>
+      </div>
+    </div>
+
+    <div id="subTeam" class="admin-sub box" style="display:none">
+      <h4>➕ Agregar Empleado</h4>
+      <input class="inp" id="empName" placeholder="Nombre (ej. Juan - Mesero 2)" style="margin-top:6px">
+      <div style="display:flex;gap:6px">
+        <select class="inp" id="empRole">
+          <option value="mesero">🍽️ Mesero</option>
+          <option value="cajero">💵 Cajero</option>
+          <option value="admin">👑 Administrador</option>
+        </select>
+        <input class="inp" type="number" id="empPin" placeholder="PIN (4 dígitos)">
+      </div>
+      <button class="btn-full" style="background:var(--menta2);margin-top:0" onclick="addUser()">Crear Usuario</button>
+      <h4 style="margin-top:14px">👥 Usuarios Activos</h4>
+      <div id="teamList" style="margin-top:8px"></div>
+    </div>
+  </div>
+</div>
+
+<nav class="b-nav">
+  <button class="n-btn active" id="navMesas" onclick="goTab('vMesas')"><span class="n-ico">🪑</span><span>Mesas</span></button>
+  <button class="n-btn" id="navMenu" onclick="goTab('vMenu')"><span class="n-ico">🍨</span><span>Menú</span></button>
+  <button class="n-btn" id="navCuenta" onclick="goTab('vCuenta')"><span class="n-ico">🧾</span><span>Cuenta</span><span class="c-badge" id="bCuenta">0</span></button>
+  <button class="n-btn" id="navAdmin" onclick="goTab('vAdmin')"><span class="n-ico">⚙️</span><span>Admin/Caja</span></button>
+</nav>
+
+<div class="modal" id="mCustom">
+  <div class="m-card">
+    <h3 id="cTitle" style="color:var(--rosa2)">Personalizar</h3>
+    <div id="cChips" style="margin:8px 0"></div>
+    <input class="inp" id="cNote" placeholder="Nota extra...">
+    <div style="display:flex;gap:8px">
+      <button onclick="document.getElementById('mCustom').style.display='none'" style="flex:1;padding:10px;border:none;border-radius:8px;background:var(--gris);font-weight:700">Cancelar</button>
+      <button onclick="confirmCustom()" style="flex:1;padding:10px;border:none;border-radius:8px;background:var(--menta2);color:#fff;font-weight:700">Agregar</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="mTicket">
+  <div class="m-card">
+    <h3 id="tTitle">Comprobante</h3>
+    <div id="tBody" class="ticket"></div>
+    <div style="display:flex;gap:8px">
+      <button onclick="waTicket()" style="flex:1;padding:10px;border:none;border-radius:8px;background:#25D366;color:#fff;font-weight:700">📲 WhatsApp</button>
+      <button onclick="document.getElementById('mTicket').style.display='none'" style="flex:1;padding:10px;border:none;border-radius:8px;background:var(--gris);font-weight:700">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const proj = "fruta-bendita-pos";
+const firebaseConfig = {
+  apiKey: "AIzaSyALEaBO1TfyRhRvT-Ti5fTmu1A1ueYHxoA",
+  authDomain: proj + ".firebaseapp.com",
+  databaseURL: "https://" + proj + "firebaseio.com",
+  projectId: proj,
+  storageBucket: proj + ".firebasestorage.app",
+  messagingSenderId: "108518896450",
+  appId: "1:108518896450:web:b55956a06e7102fe430edb"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+const defaultUsers = [
+  { id: "u1", name: "Administrador", role: "admin", pin: "1234" },
+  { id: "u2", name: "Cajero", role: "cajero", pin: "2222" },
+  { id: "u3", name: "Mesero 1", role: "mesero", pin: "3333" }
+];
+
+const defaultMenu = [
+  { id:"p1", cat:"Tardeo", name:"Bit (1 und)", price:1200, stock:null },
+  { id:"p2", cat:"Tardeo", name:"Combo 3 Bits", price:3000, stock:null },
+  { id:"p3", cat:"Tardeo", name:"Pastel", price:6000, stock:20, opt:"pastel" },
+  { id:"p4", cat:"Tardeo", name:"Cuchareable", price:10000, stock:15 },
+  { id:"p5", cat:"Waffles", name:"Waffle Croissant", price:19000, stock:null, opt:"waffles" },
+  { id:"p6", cat:"Waffles", name:"Waffle Pandebono", price:19000, stock:null, opt:"waffles" },
+  { id:"p7", cat:"Merengón", name:"Merengón Sencillo", price:11000, stock:null, opt:"merengon" },
+  { id:"p8", cat:"Merengón", name:"Merengón 2 Frutas", price:14000, stock:null, opt:"merengon" },
+  { id:"p9", cat:"Merengón", name:"Merengón con Helado", price:16000, stock:null, opt:"merengon" },
+  { id:"p10", cat:"Merengón", name:"Merengón Doble", price:20000, stock:null, opt:"merengon" },
+  { id:"p11", cat:"Frutas Crema", name:"9 Onz con Crema", price:11000, stock:null, opt:"merengon" },
+  { id:"p12", cat:"Frutas Crema", name:"12 Onz con Helado", price:14000, stock:null, opt:"merengon" },
+  { id:"p13", cat:"Frutas Crema", name:"14 Onz Queso y Helado", price:16000, stock:null, opt:"merengon" },
+  { id:"p14", cat:"Frutas Crema", name:"14 Onz Brownie y Helado", price:19000, stock:12, opt:"merengon" },
+  { id:"p15", cat:"Especial", name:"Banana Split", price:14000, stock:null, opt:"helados" },
+  { id:"p16", cat:"Especial", name:"Banana Split con Queso", price:17000, stock:null, opt:"helados" },
+  { id:"p17", cat:"Especial", name:"Brownie con Helado", price:14000, stock:15, opt:"helados" },
+  { id:"p18", cat:"Ensaladas", name:"Ensalada Pequeña", price:10000, stock:null },
+  { id:"p19", cat:"Ensaladas", name:"Ensalada Mediana", price:14000, stock:null },
+  { id:"p20", cat:"Ensaladas", name:"Ensalada Grande", price:20000, stock:null },
+  { id:"p21", cat:"Copas", name:"Copa Quilichao", price:12000, stock:null, opt:"helados" },
+  { id:"p22", cat:"Copas", name:"Copa Mucura", price:18000, stock:null, opt:"helados" },
+  { id:"p23", cat:"Copas", name:"Copa Nuquí", price:18000, stock:null, opt:"helados" },
+  { id:"p24", cat:"Copas", name:"Copa Tolú", price:18000, stock:null, opt:"helados" },
+  { id:"p25", cat:"Granizados", name:"Mangorita", price:9000, stock:null },
+  { id:"p26", cat:"Granizados", name:"Maranguya", price:9000, stock:null },
+  { id:"p27", cat:"Granizados", name:"Mango Biche", price:9000, stock:null },
+  { id:"p28", cat:"Granizados", name:"Lulango", price:9000, stock:null },
+  { id:"p29", cat:"Granizados", name:"Granizado de Café", price:10000, stock:null },
+  { id:"p30", cat:"Chola'o", name:"Chola'o Fruta", price:9000, stock:null },
+  { id:"p31", cat:"Chola'o", name:"Chola'o Ácido", price:12000, stock:null },
+  { id:"p32", cat:"Infantil", name:"Búho de Helado", price:9000, stock:null, opt:"helados" },
+  { id:"p33", cat:"Infantil", name:"Canasta de Waffle", price:10000, stock:null, opt:"waffles" },
+  { id:"p34", cat:"Infantil", name:"Osito de Helado", price:10000, stock:null, opt:"helados" },
+  { id:"p35", cat:"Infantil", name:"Araña de Helado", price:10000, stock:null, opt:"helados" },
+  { id:"p36", cat:"Bebidas", name:"Malteadas", price:13000, stock:null, opt:"helados" },
+  { id:"p37", cat:"Bebidas", name:"Limonada de Coco", price:10000, stock:null },
+  { id:"p38", cat:"Bebidas", name:"Limonada Cerezada", price:10000, stock:null },
+  { id:"p39", cat:"Bebidas", name:"Lulada", price:10000, stock:null },
+  { id:"p40", cat:"Bebidas", name:"Limonada Natural", price:6000, stock:null },
+  { id:"p41", cat:"Bebidas", name:"Jugo en Leche", price:7000, stock:null, opt:"jugosLeche" },
+  { id:"p42", cat:"Bebidas", name:"Jugo en Agua", price:6000, stock:null, opt:"jugosAgua" },
+  { id:"p43", cat:"Helados", name:"1 Bola de Helado", price:4500, stock:null, opt:"helados" },
+  { id:"p44", cat:"Helados", name:"2 Bolas de Helado", price:8500, stock:null, opt:"helados" },
+  { id:"p45", cat:"Helados", name:"3 Bolas de Helado", price:12000, stock:null, opt:"helados" },
+  { id:"p46", cat:"Adicionales", name:"Adic. Lecherita", price:800, stock:null },
+  { id:"p47", cat:"Adicionales", name:"Adic. Chocolate / Nutella", price:1500, stock:null },
+  { id:"p48", cat:"Adicionales", name:"Adic. Fresa / Mango", price:2000, stock:null },
+  { id:"p49", cat:"Adicionales", name:"Adic. Kiwi/Durazno/Guanábana", price:3000, stock:null },
+  { id:"p50", cat:"Adicionales", name:"Adic. Queso / Chantilly", price:3000, stock:null },
+  { id:"p51", cat:"Adicionales", name:"Botella de Agua", price:2000, stock:30 },
+  { id:"p52", cat:"Adicionales", name:"Bebida Light", price:3500, stock:24 }
+];
+
+const optsMap = {
+  waffles:["Fresa","Mango","Banano","Durazno","Kiwi","Arequipe","Nutella","Lecherita","Chocolate","Helado Vainilla","Helado Fresa"],
+  merengon:["Fresa","Mango","Guanábana","Durazno","Kiwi","Mora","Maracuyá","Arequipe","Lecherita"],
+  helados:["Vainilla","Fresa","Chocolate","Ron Pasas","Chicle","Maracuyá","Arequipe","En Vaso","En Cono"],
+  jugosLeche:["Arazá","Guanábana","Mora","Fresa","Mango"],
+  jugosAgua:["Lulo-Limón","Fresa-Sandía-Limón","Frutos Amarillos","Frutos Rojos","Maracuyá","Mora"],
+  pastel:["Carne Verdura","Pollo Verdura","Jamón y Queso"]
+};
+
+const mesasList = ["Mesa 1","Mesa 2","Mesa 3","Mesa 4","Mesa 5","Mesa 6","Mesa 7","Mesa 8","Mesa 9","Mesa 10","Mesa 11","Mesa 12","Mesa 13","Mesa 14","Barra","Domicilio"];
+
+let state = {
+  users: defaultUsers,
+  menu: defaultMenu,
+  cuentas: {},
+  ventas: []
+};
+
+mesasList.forEach(m => { state.cuentas[m] = { items:[], cliente:"", llevar: m==="Domicilio", pago:"Efectivo" }; });
+
+function syncSave(key) {
+  db.ref('frutabendita/' + key).set(state[key]);
+}
+
+db.ref('frutabendita').on('value', snap => {
+  document.getElementById('cloudStatus').innerText = "🟢 Nube Firebase conectada";
+  const val = snap.val();
+  if (!val) {
+    db.ref('frutabendita').set(state);
+  } else {
+    state.users = val.users || defaultUsers;
+    state.menu = val.menu || defaultMenu;
+    state.ventas = val.ventas || [];
+    state.cuentas = val.cuentas || {};
+    mesasList.forEach(m => {
+      if (!state.cuentas[m]) state.cuentas[m] = { items:[], cliente:"", llevar: m==="Domicilio", pago:"Efectivo" };
+      if (!state.cuentas[m].items) state.cuentas[m].items = [];
+    });
+    refreshUI();
+  }
+}, err => {
+  document.getElementById('cloudStatus').innerText = "🔴 Error permisos Firebase";
+  document.getElementById('cloudStatus').style.color = "#e53e3e";
+});
+
+let userAct = null, pinBuf = "", mesaAct = "Mesa 1", catAct = "Todas", tmpItem = null, tmpChips = [], lastTicket = "";
+
+function pPin(n){ if(pinBuf.length<4){ pinBuf+=n; updDots(); if(pinBuf.length===4) setTimeout(okPin,120); } }
+function cPin(){ pinBuf=""; document.getElementById('loginErr').innerText=""; updDots(); }
+function updDots(){ document.querySelectorAll('.pin-dot').forEach((d,i)=>d.classList.toggle('filled',i<pinBuf.length)); }
+function okPin(){
+  const u = state.users.find(x => x.pin === pinBuf);
+  if (!u) { document.getElementById('loginErr').innerText="PIN inválido"; pinBuf=""; updDots(); return; }
+  userAct = u; pinBuf=""; updDots();
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('userBadge').innerText = `${u.name} (${u.role.toUpperCase()})`;
+  const isMesero = u.role === 'mesero', isAdmin = u.role === 'admin';
+  document.getElementById('zonaCobro').style.display = isMesero ? 'none' : 'block';
+  document.getElementById('btnAnular').style.display = isMesero ? 'none' : 'inline-block';
+  document.getElementById('navAdmin').style.display = isMesero ? 'none' : 'flex';
+  document.getElementById('btnResetCaja').style.display = isAdmin ? 'block' : 'none';
+  document.getElementById('tabBtnInv').style.display = isAdmin ? 'block' : 'none';
+  document.getElementById('tabBtnTeam').style.display = isAdmin ? 'block' : 'none';
+  goTab('vMesas');
+}
+function logout(){ userAct=null; document.getElementById('loginScreen').style.display='flex'; }
+
+function money(n){ return "$" + Number(n).toLocaleString('es-CO'); }
+function goTab(id){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.querySelectorAll('.n-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  if(id==='vMesas') document.getElementById('navMesas').classList.add('active');
+  if(id==='vMenu') document.getElementById('navMenu').classList.add('active');
+  if(id==='vCuenta') document.getElementById('navCuenta').classList.add('active');
+  if(id==='vAdmin') document.getElementById('navAdmin').classList.add('active');
+  refreshUI();
+}
+function showAdminSub(id,btn){
+  document.querySelectorAll('.admin-sub').forEach(s=>s.style.display='none');
+  document.querySelectorAll('.a-tab').forEach(b=>b.classList.remove('active'));
+  document.getElementById(id).style.display='block';
+  btn.classList.add('active');
+}
+
+function refreshUI(){
+  renderMesas(); renderCats(); renderMenu(); renderCuenta(); renderCaja(); renderInv(); renderTeam();
+}
+
+function renderMesas(){
+  const g = document.getElementById('tablesGrid'); g.innerHTML = "";
+  mesasList.forEach(m => {
+    const c = state.cuentas[m] || { items:[] };
+    const items = c.items || [];
+    const qty = items.reduce((a,b)=>a+b.qty,0);
+    const tot = items.reduce((a,b)=>a+(b.price*b.qty),0) + (c.llevar ? qty*1000 : 0);
+    const d = document.createElement('div');
+    d.className = `t-card ${qty>0?'ocupada':''} ${m===mesaAct?'sel':''}`;
+    d.onclick = () => { mesaAct = m; document.getElementById('lblMesa').innerText = m; goTab('vMenu'); };
+    d.innerHTML = `<span class="t-tag">${qty>0?'OCUPADA':'LIBRE'}</span>
+      <div style="font-weight:800;font-size:1.05rem">${m}</div>
+      <div style="font-size:.78rem;color:#718096">${qty>0?(c.cliente||qty+' prod.'):'Disponible'}</div>
+      <div style="font-weight:800;color:${qty>0?'var(--busy)':'var(--menta2)'}">${qty>0?money(tot):'$0'}</div>`;
+    g.appendChild(d);
+  });
+}
+
+function renderCats(){
+  const cats = ["Todas", ...new Set(state.menu.map(i=>i.cat))];
+  const bar = document.getElementById('catsBar'), dl = document.getElementById('catDatalist');
+  bar.innerHTML = ""; dl.innerHTML = "";
+  cats.forEach(c => {
+    if(c!=="Todas") dl.innerHTML += `<option value="${c}">`;
+    const b = document.createElement('button');
+    b.className = 'cat-pill' + (c===catAct?' active':'');
+    b.innerText = c;
+    b.onclick = () => { catAct = c; renderCats(); renderMenu(); };
+    bar.appendChild(b);
+  });
+}
+
+function renderMenu(){
+  const q = document.getElementById('qSearch').value.toLowerCase();
+  const list = document.getElementById('prodList'); list.innerHTML = "";
+  state.menu.filter(i => (catAct==="Todas" || i.cat===catAct) && i.name.toLowerCase().includes(q)).forEach(it => {
+    const agotado = it.stock !== null && it.stock !== undefined && it.stock <= 0;
+    const stockTxt = (it.stock !== null && it.stock !== undefined) ? ` • Stock: ${it.stock}` : '';
+    const d = document.createElement('div');
+    d.className = 'p-item' + (agotado?' agotado':'');
+    d.onclick = () => {
+      if(agotado) return alert("Producto agotado en inventario.");
+      if(it.opt && optsMap[it.opt]){
+        tmpItem = it; tmpChips = [];
+        document.getElementById('cTitle').innerText = it.name;
+        document.getElementById('cNote').value = "";
+        const area = document.getElementById('cChips'); area.innerHTML = "";
+        optsMap[it.opt].forEach(op => {
+          const ch = document.createElement('button'); ch.className='chip'; ch.innerText=op;
+          ch.onclick = () => { ch.classList.toggle('sel'); tmpChips.includes(op)?tmpChips=tmpChips.filter(x=>x!==op):tmpChips.push(op); };
+          area.appendChild(ch);
+        });
+        document.getElementById('mCustom').style.display='flex';
+      } else addItem(it, "");
+    };
+    d.innerHTML = `<div><div style="font-weight:700">${it.name}</div><div style="font-size:.75rem;color:#718096">${it.cat}${stockTxt}</div></div>
+      <div style="font-weight:800;color:var(--menta2)">${money(it.price)}</div>`;
+    list.appendChild(d);
+  });
+}
+
+function confirmCustom(){
+  const ex = document.getElementById('cNote').value.trim();
+  let n = tmpChips.join(", "); if(ex) n = n ? `${n} (${ex})` : ex;
+  addItem(tmpItem, n);
+  document.getElementById('mCustom').style.display='none';
+}
+
+function addItem(it, nota){
+  if(!state.cuentas[mesaAct].items) state.cuentas[mesaAct].items = [];
+  state.cuentas[mesaAct].items.push({ prodId: it.id, name: it.name, price: it.price, qty: 1, note: nota, mesero: userAct?userAct.name:'' });
+  syncSave('cuentas');
+}
+
+function saveMeta(){
+  const c = state.cuentas[mesaAct];
+  c.cliente = document.getElementById('inpCliente').value;
+  c.llevar = document.getElementById('chkLlevar').checked;
+  c.pago = document.getElementById('selPago').value;
+  syncSave('cuentas');
+}
+
+function renderCuenta(){
+  const c = state.cuentas[mesaAct] || { items:[] };
+  if(!c.items) c.items = [];
+  document.getElementById('titCuenta').innerText = "🧾 " + mesaAct;
+  document.getElementById('inpCliente').value = c.cliente || "";
+  document.getElementById('chkLlevar').checked = !!c.llevar;
+  document.getElementById('selPago').value = c.pago || "Efectivo";
+
+  const list = document.getElementById('cartList'); list.innerHTML = "";
+  let sub = 0, unids = 0;
+  c.items.forEach((it, idx) => {
+    sub += it.price * it.qty; unids += it.qty;
+    const r = document.createElement('div'); r.className = 'c-row';
+    r.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center">
+      <strong>${it.name}</strong>
+      <div style="display:flex;align-items:center;gap:6px">
+        <button class="q-btn" onclick="modQty(${idx},-1)">-</button><span>${it.qty}</span><button class="q-btn" onclick="modQty(${idx},1)">+</button>
+        <strong style="min-width:58px;text-align:right">${money(it.price*it.qty)}</strong>
+      </div></div>
+      ${it.note?`<div style="font-size:.75rem;color:var(--menta2)">📝 ${it.note}</div>`:''}`;
+    list.appendChild(r);
+  });
+  const emp = c.llevar ? unids * 1000 : 0;
+  document.getElementById('txtSub').innerText = money(sub);
+  document.getElementById('rowEmp').style.display = c.llevar ? 'flex' : 'none';
+  document.getElementById('txtEmp').innerText = money(emp);
+  document.getElementById('txtTot').innerText = money(sub + emp);
+  document.getElementById('bCuenta').innerText = unids;
+}
+
+function modQty(idx, d){
+  state.cuentas[mesaAct].items[idx].qty += d;
+  if(state.cuentas[mesaAct].items[idx].qty <= 0) state.cuentas[mesaAct].items.splice(idx,1);
+  syncSave('cuentas');
+}
+
+function anularMesa(){
+  if(confirm("¿Anular pedido de " + mesaAct + "?")){
+    state.cuentas[mesaAct] = { items:[], cliente:"", llevar: mesaAct==="Domicilio", pago:"Efectivo" };
+    syncSave('cuentas');
+  }
+}
+
+function comandaCocina(){
+  const c = state.cuentas[mesaAct];
+  if(!c.items || !c.items.length) return alert("Mesa vacía.");
+  let t = `=== COMANDA COCINA ===\n${mesaAct} ${c.cliente?'('+c.cliente+')':''}\n${c.llevar?'PARA LLEVAR':'EN MESA'} | Atiende: ${userAct.name}\n----------------------\n`;
+  c.items.forEach(i => { t += `• ${i.qty}x ${i.name}\n${i.note?'  -> '+i.note+'\n':''}`; });
+  lastTicket = t;
+  document.getElementById('tTitle').innerText = "👨‍🍳 Comanda Cocina";
+  document.getElementById('tBody').innerText = t;
+  document.getElementById('mTicket').style.display = 'flex';
+}
+
+function cobrar(){
+  const c = state.cuentas[mesaAct];
+  if(!c.items || !c.items.length) return alert("Agrega productos.");
+  let sub = 0, unids = 0, det = "";
+  c.items.forEach(i => {
+    sub += i.price * i.qty; unids += i.qty;
+    det += `${i.qty}x ${i.name} ${money(i.price*i.qty)}\n${i.note?'  * '+i.note+'\n':''}`;
+    const prod = state.menu.find(p => p.id === i.prodId);
+    if(prod && prod.stock !== null && prod.stock !== undefined) prod.stock = Math.max(0, prod.stock - i.qty);
+  });
+  const emp = c.llevar ? unids * 1000 : 0, tot = sub + emp;
+  const hora = new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'});
+
+  state.ventas.push({ hora, mesa: mesaAct, pago: c.pago, total: tot, cajero: userAct.name });
+  syncSave('ventas'); syncSave('menu');
+
+  lastTicket = `==== FRUTA BENDITA ====\n${hora} | ${mesaAct}\nCajero: ${userAct.name} | ${c.pago}\n-----------------------\n${det}-----------------------\n${c.llevar?'Empaque: '+money(emp)+'\n':''}TOTAL: ${money(tot)}\n¡Gracias por su compra!`;
+  document.getElementById('tTitle').innerText = "✅ Venta Cobrada";
+  document.getElementById('tBody').innerText = lastTicket;
+  document.getElementById('mTicket').style.display = 'flex';
+
+  state.cuentas[mesaAct] = { items:[], cliente:"", llevar: mesaAct==="Domicilio", pago:"Efectivo" };
+  syncSave('cuentas');
+}
+
+function renderCaja(){
+  let tot=0, ef=0, tr=0, tj=0, txt="=== VENTAS DEL DÍA ===\n\n";
+  state.ventas.forEach((v,i) => {
+    tot+=v.total;
+    if(v.pago==="Efectivo") ef+=v.total; else if(v.pago==="Tarjeta") tj+=v.total; else tr+=v.total;
+    txt += `#${i+1} [${v.hora}] ${v.mesa}: ${money(v.total)} (${v.pago})\n`;
+  });
+  txt += `\n-----------------------\nEfectivo: ${money(ef)}\nTransferencia: ${money(tr)}\nTarjeta: ${money(tj)}\nTOTAL CAJA: ${money(tot)}`;
+  document.getElementById('cajaTxt').innerText = state.ventas.length ? txt : "Sin ventas aún.";
+}
+
+function resetCaja(){
+  if(confirm("¿Cerrar turno y reiniciar caja a $0?")){ state.ventas = []; syncSave('ventas'); }
+}
+
+function addProduct(){
+  const cat = document.getElementById('newCat').value.trim();
+  const name = document.getElementById('newName').value.trim();
+  const price = parseInt(document.getElementById('newPrice').value);
+  const stVal = document.getElementById('newStock').value.trim();
+  if(!cat || !name || isNaN(price)) return alert("Completa categoría, nombre y precio.");
+  state.menu.push({ id: "p"+Date.now(), cat, name, price, stock: stVal==="" ? null : parseInt(stVal) });
+  syncSave('menu');
+  document.getElementById('newName').value=""; document.getElementById('newPrice').value=""; document.getElementById('newStock').value="";
+  alert("✅ Producto agregado en todos los dispositivos");
+}
+
+function renderInv(){
+  const cont = document.getElementById('invList'); cont.innerHTML = "";
+  state.menu.forEach((p, idx) => {
+    const row = document.createElement('div');
+    row.style = "border-bottom:1px solid #e2e8f0;padding:8px 0;display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:.82rem";
+    row.innerHTML = `<div style="flex:1"><strong>${p.name}</strong><br><span style="color:#718096">${p.cat}</span></div>
+      <input type="number" value="${p.price}" style="width:72px;padding:4px;border:1px solid #cbd5e0;border-radius:5px" onchange="updProd(${idx},'price',this.value)">
+      <input type="number" value="${p.stock??''}" placeholder="∞" style="width:52px;padding:4px;border:1px solid #cbd5e0;border-radius:5px" onchange="updProd(${idx},'stock',this.value)">
+      <button onclick="delProd(${idx})" style="background:#fed7d7;color:var(--busy);border:none;padding:4px 7px;border-radius:5px">✕</button>`;
+    cont.appendChild(row);
+  });
+}
+function updProd(idx, field, val){
+  if(field==='price') state.menu[idx].price = parseInt(val)||0;
+  if(field==='stock') state.menu[idx].stock = val==="" ? null : parseInt(val);
+  syncSave('menu');
+}
+function delProd(idx){ if(confirm("¿Eliminar producto?")){ state.menu.splice(idx,1); syncSave('menu'); } }
+
+function addUser(){
+  const name = document.getElementById('empName').value.trim();
+  const role = document.getElementById('empRole').value;
+  const pin = document.getElementById('empPin').value.trim();
+  if(!name || pin.length!==4) return alert("Ingresa nombre y un PIN de 4 dígitos.");
+  if(state.users.some(u=>u.pin===pin)) return alert("Ese PIN ya está en uso.");
+  state.users.push({ id:"u"+Date.now(), name, role, pin });
+  syncSave('users');
+  document.getElementById('empName').value=""; document.getElementById('empPin').value="";
+}
+function renderTeam(){
+  const cont = document.getElementById('teamList'); cont.innerHTML = "";
+  state.users.forEach((u, idx) => {
+    const r = document.createElement('div');
+    r.style = "display:flex;justify-content:space-between;align-items:center;padding:7px;background:var(--crema);border-radius:8px;margin-bottom:6px;font-size:.85rem";
+    r.innerHTML = `<span><strong>${u.name}</strong> (${u.role}) • PIN: <b>${u.pin}</b></span>
+      ${u.id!=='u1'?`<button onclick="delUser(${idx})" style="background:#fed7d7;color:var(--busy);border:none;padding:4px 8px;border-radius:5px">Eliminar</button>`:''}`;
+    cont.appendChild(r);
+  });
+}
+function delUser(idx){ state.users.splice(idx,1); syncSave('users'); }
+
+function waTicket(){ window.open("https://wa.me" + encodeURIComponent(lastTicket), "_blank"); }
+refreshUI();
+</script>
+</body>
+</html>
