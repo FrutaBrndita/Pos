@@ -121,19 +121,29 @@ header{background:var(--menta);color:#fff;padding:10px 14px;display:flex;justify
         <div style="display:flex;justify-content:space-between;font-size:1.2rem;font-weight:800;margin-top:4px"><span>TOTAL:</span><span id="txtTot">$0</span></div>
       </div>
       <button class="btn-full" style="background:var(--menta2)" onclick="comandaCocina()">👨‍🍳 Comanda Cocina</button>
-      <div id="zonaCobro">
-        <select class="inp" id="selPago" onchange="saveMeta()" style="margin-top:8px;font-weight:700">
+            <div id="zonaCobro">
+        <select class="inp" id="selPago" onchange="toggleMixto();saveMeta()" style="margin-top:8px;font-weight:700">
           <option value="Efectivo">💵 Efectivo</option>
           <option value="Nequi / Daviplata">📲 Nequi / Daviplata</option>
           <option value="Tarjeta">💳 Tarjeta</option>
+          <option value="Mixto">🔀 Pago Mixto / Dividido</option>
         </select>
+        <div id="boxMixto" style="display:none;background:var(--gris);padding:10px;border-radius:10px;margin-bottom:8px;font-size:.85rem">
+          <div style="font-weight:700;margin-bottom:6px;color:var(--menta2)">Ingresa el monto por cada método:</div>
+          <input type="number" class="inp" id="mixEf" placeholder="💵 Monto en Efectivo ($)" oninput="calcMixtoRestante()">
+          <input type="number" class="inp" id="mixTr" placeholder="📲 Monto Transferencia ($)" oninput="calcMixtoRestante()">
+          <input type="number" class="inp" id="mixTj" placeholder="💳 Monto Tarjeta ($)" oninput="calcMixtoRestante()">
+          <div id="mixRestante" style="font-weight:800;text-align:right;color:var(--busy)">Restante: $0</div>
+        </div>
         <button class="btn-full" style="background:var(--rosa2)" onclick="cobrar()">✅ Cobrar y Cerrar Mesa</button>
       </div>
-    </div>
-  </div>
 
-  <div id="vAdmin" class="view">
-    <div class="admin-tabs">
+      
+  
+  
+
+  
+  
       <button class="a-tab active" onclick="showAdminSub('subCaja',this)">📊 Caja</button>
       <button class="a-tab" id="tabBtnRep" onclick="showAdminSub('subRep',this)">📈 Reportes</button>
       <button class="a-tab" id="tabBtnInv" onclick="showAdminSub('subInv',this)">📦 Menú/Stock</button>
@@ -465,6 +475,28 @@ function modQty(idx,d){if(d<0&&userAct&&userAct.role==='mesero')return alert("So
 function anularMesa(){if(userAct&&userAct.role==='mesero')return alert("Sin permiso.");if(confirm("¿Anular pedido de "+mesaAct+"?")){state.cuentas[mesaAct]={items:[],cliente:"",llevar:mesaAct==="Domicilio",pago:"Efectivo"};syncSave('cuentas');renderCuenta();renderMesas();}}
 function comandaCocina(){const c=state.cuentas[mesaAct];if(!c.items||!c.items.length)return alert("Mesa vacía.");let t=`=== COMANDA COCINA ===\n${mesaAct} ${c.cliente?'('+c.cliente+')':''}\n${c.llevar?'PARA LLEVAR':'EN MESA'} | Atiende: ${userAct.name}\n----------------------\n`;c.items.forEach(i=>{t+=`• ${i.qty}x ${i.name}\n${i.note?'  -> '+i.note+'\n':''}`;});lastTicket=t;document.getElementById('tTitle').innerText="👨‍🍳 Comanda Cocina";document.getElementById('tBody').innerText=t;document.getElementById('mTicket').style.display='flex';}
 
+function getTotalMesaActual(){
+  const c=state.cuentas[mesaAct]||{items:[]};
+  const sub=(c.items||[]).reduce((a,b)=>a+(b.price*b.qty),0);
+  const unids=(c.items||[]).reduce((a,b)=>a+b.qty,0);
+  return sub+(c.llevar?unids*1000:0);
+}
+function toggleMixto(){
+  const esMixto=document.getElementById('selPago').value==='Mixto';
+  document.getElementById('boxMixto').style.display=esMixto?'block':'none';
+  if(esMixto)calcMixtoRestante();
+}
+function calcMixtoRestante(){
+  const tot=getTotalMesaActual();
+  const ef=parseInt(document.getElementById('mixEf').value)||0;
+  const tr=parseInt(document.getElementById('mixTr').value)||0;
+  const tj=parseInt(document.getElementById('mixTj').value)||0;
+  const dif=tot-(ef+tr+tj);
+  const el=document.getElementById('mixRestante');
+  if(dif===0){el.style.color="var(--ok)";el.innerText="✅ Monto completo";}
+  else if(dif>0){el.style.color="var(--busy)";el.innerText="Falta por cubrir: "+money(dif);}
+  else{el.style.color="var(--warn)";el.innerText="Sobra (cambio): "+money(Math.abs(dif));}
+}
 function cobrar(){
   if(!state.caja||!state.caja.abierta){alert("⚠️ Primero debes ABRIR CAJA.");goTab('vAdmin');return;}
   const c=state.cuentas[mesaAct];if(!c.items||!c.items.length)return alert("Agrega productos.");
@@ -472,29 +504,51 @@ function cobrar(){
   c.items.forEach(i=>{
     sub+=i.price*i.qty;unids+=i.qty;det+=`${i.qty}x ${i.name} ${money(i.price*i.qty)}\n${i.note?'  * '+i.note+'\n':''}`;
     itemsVendidos.push({name:i.name,qty:i.qty,total:i.price*i.qty});
+  });
+  const emp=c.llevar?unids*1000:0,tot=sub+emp;
+  let pEf=0,pTr=0,pTj=0,pagoTexto=c.pago;
+  if(c.pago==='Mixto'){
+    pEf=parseInt(document.getElementById('mixEf').value)||0;
+    pTr=parseInt(document.getElementById('mixTr').value)||0;
+    pTj=parseInt(document.getElementById('mixTj').value)||0;
+    if(pEf+pTr+pTj!==tot)return alert("La suma del pago mixto debe ser exactamente "+money(tot));
+    const partes=[];
+    if(pEf>0)partes.push(`Ef: ${money(pEf)}`);
+    if(pTr>0)partes.push(`Transf: ${money(pTr)}`);
+    if(pTj>0)partes.push(`Tarj: ${money(pTj)}`);
+    pagoTexto="Mixto ("+partes.join(" + ")+")";
+  }else{
+    if(c.pago==="Efectivo")pEf=tot;else if(c.pago==="Tarjeta")pTj=tot;else pTr=tot;
+  }
+  c.items.forEach(i=>{
     const prod=state.menu.find(p=>p.id===i.prodId);
     if(prod&&prod.stock!==null&&prod.stock!==undefined)prod.stock=Math.max(0,prod.stock-i.qty);
   });
-  const emp=c.llevar?unids*1000:0,tot=sub+emp,ahora=new Date(),hora=ahora.toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'}),fecha=hoyISO();
+  const ahora=new Date(),hora=ahora.toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'}),fecha=hoyISO();
   const uid="V-"+Date.now();
   const facId=(isOnline?"F-":"F-OFF-")+String(state.ventas.length+1).padStart(4,'0');
-  const nuevaVenta={uid,id:facId,fecha,hora,mesa:mesaAct,pago:c.pago,total:tot,cajero:userAct.name,items:itemsVendidos,anulada:false,turnoId:state.caja.apertura};
-
+  const nuevaVenta={uid,id:facId,fecha,hora,mesa:mesaAct,pago:pagoTexto,desglose:{ef:pEf,tr:pTr,tj:pTj},total:tot,cajero:userAct.name,items:itemsVendidos,anulada:false,turnoId:state.caja.apertura};
   state.ventas.push(nuevaVenta);
-  if(!isOnline){
-    pendingVentas.push(nuevaVenta);
-    localStorage.setItem('fb_pending_ventas',JSON.stringify(pendingVentas));
-    updateConnBadges();
-  }
+  if(!isOnline){pendingVentas.push(nuevaVenta);localStorage.setItem('fb_pending_ventas',JSON.stringify(pendingVentas));updateConnBadges();}
   syncSave('ventas');syncSave('menu');
-
-  lastTicket=`==== FRUTA BENDITA ====\nFactura: ${facId} ${!isOnline?'(OFFLINE)':''}\n${fecha} ${hora} | ${mesaAct}\nCajero: ${userAct.name} | ${c.pago}\n-----------------------\n${det}-----------------------\n${c.llevar?'Empaque: '+money(emp)+'\n':''}TOTAL: ${money(tot)}\n¡Gracias por su compra!`;
+  lastTicket=`==== FRUTA BENDITA ====\nFactura: ${facId} ${!isOnline?'(OFFLINE)':''}\n${fecha} ${hora} | ${mesaAct}\nCajero: ${userAct.name}\nPago: ${pagoTexto}\n-----------------------\n${det}-----------------------\n${c.llevar?'Empaque: '+money(emp)+'\n':''}TOTAL: ${money(tot)}\n¡Gracias por su compra!`;
   document.getElementById('tTitle').innerText=isOnline?"✅ Venta Cobrada":"🟠 Cobrada en Contingencia";
   document.getElementById('tBody').innerText=lastTicket;document.getElementById('mTicket').style.display='flex';
-
+  ['mixEf','mixTr','mixTj'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('boxMixto').style.display='none';
   state.cuentas[mesaAct]={items:[],cliente:"",llevar:mesaAct==="Domicilio",pago:"Efectivo"};
   syncSave('cuentas');refreshUI();
 }
+function sumarPagos(lista){
+  let ef=0,tr=0,tj=0;
+  lista.forEach(v=>{
+    if(v.desglose){ef+=(v.desglose.ef||0);tr+=(v.desglose.tr||0);tj+=(v.desglose.tj||0);}
+    else{if(v.pago==="Efectivo")ef+=v.total;else if(v.pago==="Tarjeta")tj+=v.total;else tr+=v.total;}
+  });
+  return{ef,tr,tj};
+}
+
+
 
 function abrirCaja(){
   const val=parseInt(document.getElementById('inpBaseCaja').value);if(isNaN(val)||val<0)return alert("Monto inválido.");
