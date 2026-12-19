@@ -402,6 +402,7 @@ function okPin(){
   document.getElementById('zonaCobro').style.display=isMesero?'none':'block';
   document.getElementById('btnAnular').style.display=isMesero?'none':'inline-block';
   document.getElementById('navAdmin').style.display=isMesero?'none':'flex';
+  document.getElementById('vAdmin').style.visibility=isMesero?'hidden':'visible';
   document.getElementById('tabBtnRep').style.display=isAdmin?'block':'none';
   document.getElementById('tabBtnInv').style.display=isAdmin?'block':'none';
   document.getElementById('tabBtnTeam').style.display=isAdmin?'block':'none';
@@ -411,6 +412,7 @@ function logout(){userAct=null;document.getElementById('loginScreen').style.disp
 function money(n){return"$"+Number(n||0).toLocaleString('es-CO');}
 function hoyISO(){return new Date().toLocaleDateString('en-CA');}
 function goTab(id){
+  if(id==='vAdmin'&&(!userAct||userAct.role==='mesero'))return alert("⛔ Acceso restringido solo para Cajero y Administrador.");
   document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
   document.querySelectorAll('.n-btn').forEach(b=>b.classList.remove('active'));
   document.getElementById(id).classList.add('active');
@@ -607,11 +609,13 @@ function registrarGasto(){
   renderCaja();
 }
 function abrirCaja(){
+  if(!userAct||userAct.role==='mesero')return alert("Sin permiso.");
   const val=parseInt(document.getElementById('inpBaseCaja').value);if(isNaN(val)||val<0)return alert("Monto inválido.");
   const stamp=hoyISO()+" "+new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'});
   state.caja={abierta:true,base:val,apertura:stamp,cajero:userAct.name};syncSave('caja');renderCaja();
 }
 function cerrarCuadreCaja(){
+  if(!userAct||userAct.role==='mesero')return alert("Sin permiso.");
   const contado=parseInt(document.getElementById('inpEfectivoContado').value);if(isNaN(contado)||contado<0)return alert("Ingresa el efectivo contado.");
   const vTurno=state.ventas.filter(v=>!v.anulada&&v.turnoId===state.caja.apertura);
   const gTurno=(state.gastos||[]).filter(g=>g.turnoId===state.caja.apertura);
