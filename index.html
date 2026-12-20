@@ -305,7 +305,18 @@ const defaultMenu=[
   {id:"p48",cat:"Adicionales",name:"Adic. Fresa / Mango",price:2000,stock:null},{id:"p49",cat:"Adicionales",name:"Adic. Kiwi/Durazno/Guanábana",price:3000,stock:null},
   {id:"p50",cat:"Adicionales",name:"Adic. Queso / Chantilly",price:3000,stock:null},{id:"p51",cat:"Adicionales",name:"Botella de Agua",price:2000,stock:30},{id:"p52",cat:"Adicionales",name:"Bebida Light",price:3500,stock:24}
 ];
-const optsMap={waffles:["Fresa","Mango","Banano","Durazno","Kiwi","Arequipe","Nutella","Lecherita","Chocolate","Helado Vainilla","Helado Fresa"],merengon:["Fresa","Mango","Guanábana","Durazno","Kiwi","Mora","Maracuyá","Arequipe","Lecherita"],helados:["Vainilla","Fresa","Chocolate","Ron Pasas","Chicle","Maracuyá","Arequipe","En Vaso","En Cono"],jugosLeche:["Arazá","Guanábana","Mora","Fresa","Mango"],jugosAgua:["Lulo-Limón","Fresa-Sandía-Limón","Frutos Amarillos","Frutos Rojos","Maracuyá","Mora"],pastel:["Carne Verdura","Pollo Verdura","Jamón y Queso"]};
+const optsMap={
+  ensaladas:["Helado Vainilla","Helado Fresa","Helado Chocolate","Helado Ron Pasas","Helado Chicle","Helado Maracuyá","Helado Arequipe","Sin Queso","Sin Crema"],
+  cholao:["Con Leche Condensada","Sin Leche Condensada","Más Ácido","Poco Hielo","Sin Maracuyá","Sin Lulo"],
+  frutasCrema:["Fresa","Banano","Mango","Con Lecherita","Sin Crema"],
+  canasta:["Fresa","Banano","Mango","Helado Vainilla","Helado Fresa","Helado Chocolate","Helado Chicle","Helado Arequipe"],
+  waffles:["Fresa","Mango","Banano","Durazno","Kiwi","Arequipe","Nutella","Lecherita","Chocolate","Helado Vainilla","Helado Fresa"],
+  merengon:["Fresa","Mango","Guanábana","Durazno","Kiwi","Mora","Maracuyá","Arequipe","Lecherita"],
+  helados:["Vainilla","Fresa","Chocolate","Ron Pasas","Chicle","Maracuyá","Arequipe","En Vaso","En Cono"],
+  jugosLeche:["Arazá","Guanábana","Mora","Fresa","Mango"],
+  jugosAgua:["Lulo-Limón","Fresa-Sandía-Limón","Frutos Amarillos","Frutos Rojos","Maracuyá","Mora"],
+  pastel:["Carne Verdura","Pollo Verdura","Jamón y Queso"]
+};
 const mesasList=["Mesa 1","Mesa 2","Mesa 3","Mesa 4","Mesa 5","Mesa 6","Mesa 7","Mesa 8","Mesa 9","Mesa 10","Mesa 11","Mesa 12","Mesa 13","Mesa 14","Barra","Domicilio"];
 
 let state={
@@ -464,7 +475,11 @@ function renderMenu(){
     const d=document.createElement('div');d.className='p-item'+(agotado?' agotado':'');
     d.onclick=()=>{
       if(agotado)return alert("Producto agotado.");
-      const tipoOpt=it.opt||(it.cat==="Ensaladas"?"ensaladas":null);
+      let tipoOpt = it.opt;
+      if (it.cat === "Ensaladas") tipoOpt = "ensaladas";
+      else if (it.cat === "Chola'o") tipoOpt = "cholao";
+      else if (it.cat === "Frutas Crema") tipoOpt = "frutasCrema";
+      else if (it.name && it.name.toLowerCase().includes("canasta")) tipoOpt = "canasta";
 if(tipoOpt&&optsMap[tipoOpt]){
         tmpItem=it;tmpChips=[];document.getElementById('cTitle').innerText=it.name;document.getElementById('cNote').value="";
         const area=document.getElementById('cChips');area.innerHTML="";
