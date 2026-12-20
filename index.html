@@ -110,10 +110,14 @@ header{background:var(--menta);color:#fff;padding:10px 14px;display:flex;justify
         <button id="btnAnular" onclick="anularMesa()" style="background:#fed7d7;color:var(--busy);border:none;padding:5px 9px;border-radius:6px;font-size:.75rem;font-weight:700">🗑️ Anular</button>
       </div>
       <input class="inp" id="inpCliente" placeholder="Cliente (opcional)" oninput="saveMeta()">
-      <label style="display:flex;justify-content:space-between;align-items:center;background:#fff5f5;padding:8px;border-radius:8px;border:1px solid var(--rosa);font-size:.85rem;font-weight:700;margin-bottom:10px">
-        <span>🥡 Para llevar (+$1.000 c/u)</span>
-        <input type="checkbox" id="chkLlevar" onchange="saveMeta();renderCuenta()">
-      </label>
+      <div style="display:flex;justify-content:space-between;align-items:center;background:#fff5f5;padding:8px 10px;border-radius:8px;border:1px solid var(--rosa);font-size:.85rem;font-weight:700;margin-bottom:10px">
+        <span>🥡 Desechables ($1.000 c/u)</span>
+        <div style="display:flex;align-items:center;gap:8px">
+          <button type="button" class="q-btn" onclick="modEnvases(-1)">-</button>
+          <span id="txtCantEnvases" style="min-width:18px;text-align:center;font-size:.95rem">0</span>
+          <button type="button" class="q-btn" onclick="modEnvases(1)">+</button>
+        </div>
+      </div>
       <div id="cartList"></div>
       <div style="border-top:2px dashed #e2e8f0;margin-top:10px;padding-top:8px">
         <div style="display:flex;justify-content:space-between;font-size:.9rem"><span>Subtotal:</span><span id="txtSub">$0</span></div>
@@ -460,10 +464,11 @@ function renderMenu(){
     const d=document.createElement('div');d.className='p-item'+(agotado?' agotado':'');
     d.onclick=()=>{
       if(agotado)return alert("Producto agotado.");
-      if(it.opt&&optsMap[it.opt]){
+      const tipoOpt=it.opt||(it.cat==="Ensaladas"?"ensaladas":null);
+if(tipoOpt&&optsMap[tipoOpt]){
         tmpItem=it;tmpChips=[];document.getElementById('cTitle').innerText=it.name;document.getElementById('cNote').value="";
         const area=document.getElementById('cChips');area.innerHTML="";
-        optsMap[it.opt].forEach(op=>{const ch=document.createElement('button');ch.className='chip';ch.innerText=op;ch.onclick=()=>{ch.classList.toggle('sel');tmpChips.includes(op)?tmpChips=tmpChips.filter(x=>x!==op):tmpChips.push(op);};area.appendChild(ch);});
+      optsMap[tipoOpt].forEach.(op=>{const ch=document.createElement('button');ch.className='chip';ch.innerText=op;ch.onclick=()=>{ch.classList.toggle('sel');tmpChips.includes(op)?tmpChips=tmpChips.filter(x=>x!==op):tmpChips.push(op);};area.appendChild(ch);});
         document.getElementById('mCustom').style.display='flex';
       }else addItem(it,"");
     };
@@ -488,10 +493,14 @@ function addItem(it,nota){
   syncSave('cuentas'); renderCuenta(); renderMesas();
 }
 
+function modEnvases(d){
+  const c=state.cuentas[mesaAct];
+  c.envases=Math.max(0,(c.envases||0)+d);
+  syncSave('cuentas');renderCuenta();renderMesas();
+}
 function saveMeta(){
   const c=state.cuentas[mesaAct];
   c.cliente=document.getElementById('inpCliente').value;
-  c.llevar=document.getElementById('chkLlevar').checked;
   c.pago=document.getElementById('selPago').value;
   c.tipoDesc=document.getElementById('tipoDesc').value;
   c.valDesc=parseFloat(document.getElementById('valDesc').value)||0;
@@ -514,8 +523,7 @@ function calcDescuento(sub,c){
 function getTotalMesaActual(){
   const c=state.cuentas[mesaAct]||{items:[]};
   const sub=(c.items||[]).reduce((a,b)=>a+(b.price*b.qty),0);
-  const unids=(c.items||[]).reduce((a,b)=>a+b.qty,0);
-  const emp=c.llevar?unids*1000:0;
+  const emp=(c.envases||0)*1000;
   const desc=calcDescuento(sub,c);
   return Math.max(0,sub+emp-desc);
 }
@@ -523,7 +531,8 @@ function renderCuenta(){
   const c=state.cuentas[mesaAct]||{items:[]};if(!c.items)c.items=[];
   document.getElementById('titCuenta').innerText="🧾 "+mesaAct;
   document.getElementById('inpCliente').value=c.cliente||"";
-  document.getElementById('chkLlevar').checked=!!c.llevar;
+  const cantEnv=c.envases||0;
+  document.getElementById('txtCantEnvases').innerText=cantEnv;
   document.getElementById('selPago').value=c.pago||"Efectivo";
   document.getElementById('tipoDesc').value=c.tipoDesc||"monto";
   document.getElementById('valDesc').value=c.valDesc||"";
@@ -537,9 +546,9 @@ function renderCuenta(){
     r.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center"><strong>${it.name}</strong><div style="display:flex;align-items:center;gap:6px">${minusBtn}<span>${it.qty}</span><button class="q-btn" onclick="modQty(${idx},1)">+</button><strong style="min-width:58px;text-align:right">${money(it.price*it.qty)}</strong></div></div>${it.note?`<div style="font-size:.75rem;color:var(--menta2)">📝 ${it.note}</div>`:''}`;
     list.appendChild(r);
   });
-  const emp=c.llevar?unids*1000:0,desc=calcDescuento(sub,c),tot=Math.max(0,sub+emp-desc);
+  const emp=cantEnv*1000,desc=calcDescuento(sub,c),tot=Math.max(0,sub+emp-desc);
   document.getElementById('txtSub').innerText=money(sub);
-  document.getElementById('rowEmp').style.display=c.llevar?'flex':'none';
+  document.getElementById('rowEmp').style.display=cantEnv>0?'flex':'none';
   document.getElementById('txtEmp').innerText=money(emp);
   document.getElementById('rowDesc').style.display=desc>0?'flex':'none';
   document.getElementById('txtDesc').innerText="-"+money(desc);
@@ -548,8 +557,8 @@ function renderCuenta(){
   toggleMixto();
 }
 function modQty(idx,d){if(d<0&&userAct&&userAct.role==='mesero')return alert("Solo Cajero o Admin puede restar productos.");state.cuentas[mesaAct].items[idx].qty+=d;if(state.cuentas[mesaAct].items[idx].qty<=0)state.cuentas[mesaAct].items.splice(idx,1);syncSave('cuentas');renderCuenta();renderMesas();}
-function anularMesa(){if(userAct&&userAct.role==='mesero')return alert("Sin permiso.");if(confirm("¿Anular pedido de "+mesaAct+"?")){state.cuentas[mesaAct]={items:[],cliente:"",llevar:mesaAct==="Domicilio",pago:"Efectivo",tipoDesc:"monto",valDesc:0,motivoDesc:""};syncSave('cuentas');renderCuenta();renderMesas();}}
-function comandaCocina(){const c=state.cuentas[mesaAct];if(!c.items||!c.items.length)return alert("Mesa vacía.");let t=`=== COMANDA COCINA ===\n${mesaAct} ${c.cliente?'('+c.cliente+')':''}\n${c.llevar?'PARA LLEVAR':'EN MESA'} | Atiende: ${userAct.name}\n----------------------\n`;c.items.forEach(i=>{t+=`• ${i.qty}x ${i.name}\n${i.note?'  -> '+i.note+'\n':''}`;});lastTicket=t;document.getElementById('tTitle').innerText="👨‍🍳 Comanda Cocina";document.getElementById('tBody').innerText=t;document.getElementById('mTicket').style.display='flex';}
+function anularMesa(){if(userAct&&userAct.role==='mesero')return alert("Sin permiso.");if(confirm("¿Anular pedido de "+mesaAct+"?")){state.cuentas[mesaAct]={items:[],cliente:"",envases:0,pago:"Efectivo",tipoDesc:"monto",valDesc:0,motivoDesc:""};syncSave('cuentas');renderCuenta();renderMesas();}}
+function comandaCocina(){const c=state.cuentas[mesaAct];if(!c.items||!c.items.length)return alert("Mesa vacía.");const cantEnv=c.envases||0;let t=`=== COMANDA COCINA ===\n${mesaAct} ${c.cliente?'('+c.cliente+')':''}\n${cantEnv>0?'DESECHABLES: '+cantEnv:'EN MESA'} | Atiende: ${userAct.name}\n----------------------\n`;c.items.forEach(i=>{t+=`• ${i.qty}x ${i.name}\n${i.note?'  -> '+i.note+'\n':''}`;});lastTicket=t;document.getElementById('tTitle').innerText="👨‍🍳 Comanda Cocina";document.getElementById('tBody').innerText=t;document.getElementById('mTicket').style.display='flex';}
 function toggleMixto(){const esMixto=document.getElementById('selPago').value==='Mixto';document.getElementById('boxMixto').style.display=esMixto?'block':'none';if(esMixto)calcMixtoRestante();}
 function calcMixtoRestante(){
   const tot=getTotalMesaActual();
@@ -567,7 +576,7 @@ function cobrar(){
     sub+=i.price*i.qty;unids+=i.qty;det+=`${i.qty}x ${i.name} ${money(i.price*i.qty)}\n${i.note?'  * '+i.note+'\n':''}`;
     itemsVendidos.push({name:i.name,qty:i.qty,total:i.price*i.qty});
   });
-  const emp=c.llevar?unids*1000:0,desc=calcDescuento(sub,c),tot=Math.max(0,sub+emp-desc);
+  const cantEnv=c.envases||0,emp=cantEnv*1000,desc=calcDescuento(sub,c),tot=Math.max(0,sub+emp-desc);
   let pEf=0,pTr=0,pTj=0,pagoTexto=c.pago;
   if(c.pago==='Mixto'){
     pEf=parseInt(document.getElementById('mixEf').value)||0;pTr=parseInt(document.getElementById('mixTr').value)||0;pTj=parseInt(document.getElementById('mixTj').value)||0;
@@ -583,11 +592,11 @@ function cobrar(){
   if(!isOnline){pendingVentas.push(nuevaVenta);localStorage.setItem('fb_pending_ventas',JSON.stringify(pendingVentas));updateConnBadges();}
   syncSave('ventas');syncSave('menu');
   const descLinea=desc>0?`Descuento${c.motivoDesc?' ('+c.motivoDesc+')':''}: -${money(desc)}\n`:'';
-  lastTicket=`==== FRUTA BENDITA ====\nFactura: ${facId} ${!isOnline?'(OFFLINE)':''}\n${fecha} ${hora} | ${mesaAct}\nCajero: ${userAct.name}\nPago: ${pagoTexto}\n-----------------------\n${det}-----------------------\n${c.llevar?'Empaque: '+money(emp)+'\n':''}${descLinea}TOTAL: ${money(tot)}\n¡Gracias por su compra!`;
+  lastTicket=`==== FRUTA BENDITA ====\nFactura: ${facId} ${!isOnline?'(OFFLINE)':''}\n${fecha} ${hora} | ${mesaAct}\nCajero: ${userAct.name}\nPago: ${pagoTexto}\n-----------------------\n${det}-----------------------\n${cantEnv>0?'Desechables ('+cantEnv+'): '+money(emp)+'\n':''}${descLinea}TOTAL: ${money(tot)}\n¡Gracias por su compra!`;
   document.getElementById('tTitle').innerText=isOnline?"✅ Venta Cobrada":"🟠 Cobrada en Contingencia";
   document.getElementById('tBody').innerText=lastTicket;document.getElementById('mTicket').style.display='flex';
   ['mixEf','mixTr','mixTj'].forEach(id=>document.getElementById(id).value='');document.getElementById('boxMixto').style.display='none';
-  state.cuentas[mesaAct]={items:[],cliente:"",llevar:mesaAct==="Domicilio",pago:"Efectivo",tipoDesc:"monto",valDesc:0,motivoDesc:""};
+  state.cuentas[mesaAct]={items:[],cliente:"",envases:0,pago:"Efectivo",tipoDesc:"monto",valDesc:0,motivoDesc:""};
   syncSave('cuentas');refreshUI();
 }
 function sumarPagos(lista){
