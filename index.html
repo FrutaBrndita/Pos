@@ -468,7 +468,7 @@ function renderMenu(){
 if(tipoOpt&&optsMap[tipoOpt]){
         tmpItem=it;tmpChips=[];document.getElementById('cTitle').innerText=it.name;document.getElementById('cNote').value="";
         const area=document.getElementById('cChips');area.innerHTML="";
-      optsMap[tipoOpt].forEach.(op=>{const ch=document.createElement('button');ch.className='chip';ch.innerText=op;ch.onclick=()=>{ch.classList.toggle('sel');tmpChips.includes(op)?tmpChips=tmpChips.filter(x=>x!==op):tmpChips.push(op);};area.appendChild(ch);});
+      optsMap[tipoOpt].forEach(op=>{const ch=document.createElement('button');ch.className='chip';ch.innerText=op;ch.onclick=()=>{ch.classList.toggle('sel');tmpChips.includes(op)?tmpChips=tmpChips.filter(x=>x!==op):tmpChips.push(op);};area.appendChild(ch);});
         document.getElementById('mCustom').style.display='flex';
       }else addItem(it,"");
     };
