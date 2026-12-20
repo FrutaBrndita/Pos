@@ -573,7 +573,7 @@ function renderCuenta(){
   document.getElementById('txtDesc').innerText="-"+money(desc);
   document.getElementById('txtTot').innerText=money(tot);
   document.getElementById('bCuenta').innerText=unids;
-  togglepago();
+  togglePago();
 }
 function modQty(idx,d){if(d<0&&userAct&&userAct.role==='mesero')return alert("Solo Cajero o Admin puede restar productos.");state.cuentas[mesaAct].items[idx].qty+=d;if(state.cuentas[mesaAct].items[idx].qty<=0)state.cuentas[mesaAct].items.splice(idx,1);syncSave('cuentas');renderCuenta();renderMesas();}
 function anularMesa(){if(userAct&&userAct.role==='mesero')return alert("Sin permiso.");if(confirm("¿Anular pedido de "+mesaAct+"?")){state.cuentas[mesaAct]={items:[],cliente:"",envases:0,pago:"Efectivo",tipoDesc:"monto",valDesc:0,motivoDesc:""};syncSave('cuentas');renderCuenta();renderMesas();}}
