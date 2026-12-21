@@ -174,6 +174,7 @@ header{background:var(--menta);color:#fff;padding:10px 14px;display:flex;justify
       <button class="a-tab" id="tabBtnRep" onclick="showAdminSub('subRep',this)">📈 Reportes</button>
       <button class="a-tab" id="tabBtnInv" onclick="showAdminSub('subInv',this)">📦 Menú/Stock</button>
       <button class="a-tab" id="tabBtnTeam" onclick="showAdminSub('subTeam',this)">👥 Equipo</button>
+      <button class="a-tab" id="tabBtnFin" onclick="showAdminSub('subFin',this)">💰 Finanzas</button>
     </div>
 
     <div id="subCaja" class="admin-sub box">
@@ -195,7 +196,43 @@ header{background:var(--menta);color:#fff;padding:10px 14px;display:flex;justify
       </div>
       <div id="facturasTurnoList" style="margin-top:10px"></div>
     </div>
+<div id="subFin" class="admin-sub" style="display:none">
+      <div class="box">
+        <h3>💰 Registrar Compra, Gasto o Merma</h3>
+        <select class="inp" id="finCat" style="margin-top:6px;font-weight:700">
+          <option value="Materia Prima">🍓 Compra Materia Prima (Surtido diario)</option>
+          <option value="Colaboradores">👥 Pago Colaboradores / Turnos</option>
+          <option value="Arriendo y Recibos">🏠 Arriendo y Recibos Públicos</option>
+          <option value="Merma">🗑️ Merma / Pérdida de Producto</option>
+          <option value="Otros">📦 Otros Gastos</option>
+        </select>
+        <input class="inp" id="finDesc" placeholder="Detalle (ej. 5kg fresa ayer, recibo luz, merma mango...)">
+        <div style="display:flex;gap:6px">
+          <input type="number" class="inp" id="finMonto" placeholder="Valor ($)">
+          <select class="inp" id="finOrigen">
+            <option value="Efectivo Ventas">💵 Efectivo Ventas (Ayer/Hoy)</option>
+            <option value="Nequi / Banco">📲 Nequi / Banco</option>
+            <option value="Gaveta Turno">🗄️ Gaveta Turno Actual</option>
+          </select>
+        </div>
+        <button class="btn-full" style="background:var(--menta2);margin-top:0" onclick="guardarMovimientoFin()">✅ Registrar Movimiento</button>
+      </div>
 
+      <div class="box">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <h3>📊 Balance Real (Entradas vs. Salidas)</h3>
+          <select id="finPeriodo" onchange="renderFinanzas()" style="padding:6px;border-radius:8px;border:1px solid #cbd5e0;font-weight:700">
+            <option value="dia">Hoy</option>
+            <option value="mes">Este Mes</option>
+            <option value="anio">Este Año</option>
+          </select>
+        </div>
+        <div id="finResumenBox" style="background:var(--crema);padding:10px;border-radius:10px;font-size:.85rem;margin-bottom:10px"></div>
+        <button class="btn-full" style="background:#2b6cb0;margin-top:0;margin-bottom:10px" onclick="descargarFinanzasCSV()">📥 Descargar Balance General + Egresos (.csv)</button>
+        <h4>📋 Historial de Compras, Pagos y Merma</h4>
+        <div id="finLista" style="margin-top:8px"></div>
+      </div>
+    </div>
     <div id="subRep" class="admin-sub" style="display:none">
       <div class="box">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
@@ -388,12 +425,14 @@ function initFirebase(){
             state.menu=val.menu||defaultMenu;
             if(!pendingVentas.length)state.ventas=val.ventas||[];
             state.caja=val.caja||{abierta:false,base:0,apertura:"",cajero:""};
+            state.finanzas=val.finanzas||[];
             state.cuentas=val.cuentas||{};
             mesasList.forEach(m=>{
               if(!state.cuentas[m])state.cuentas[m]={items:[],cliente:"",llevar:m==="Domicilio",pago:"Efectivo"};
               if(!state.cuentas[m].items)state.cuentas[m].items=[];
             });
-            ['users','menu','ventas','caja','cuentas'].forEach(k=>localStorage.setItem('fb_'+k,JSON.stringify(state[k])));
+            ['users','menu','ventas','caja','cuentas','finanzas'
+            ].forEach(k=>localStorage.setItem('fb_'+k,JSON.stringify(state[k])));
             refreshUI();
           }
         });
@@ -427,6 +466,7 @@ function okPin(){
   document.getElementById('vAdmin').style.visibility=isMesero?'hidden':'visible';
   document.getElementById('tabBtnRep').style.display=isAdmin?'block':'none';
   document.getElementById('tabBtnInv').style.display=isAdmin?'block':'none';
+  document.getElementById('tabBtnFin').style.display=isAdmin?'block':'none';
   document.getElementById('tabBtnTeam').style.display=isAdmin?'block':'none';
   goTab('vMesas');
 }
@@ -449,7 +489,7 @@ function showAdminSub(id,btn){
   document.querySelectorAll('.a-tab').forEach(b=>b.classList.remove('active'));
   document.getElementById(id).style.display='block';btn.classList.add('active');refreshUI();
 }
-function refreshUI(){renderMesas();renderCats();renderMenu();renderCuenta();renderCaja();renderReportes();renderInv();renderTeam();}
+function refreshUI(){renderMesas();renderCats();renderMenu();renderCuenta();renderCaja();renderReportes();renderFinanzas();renderInv();renderTeam();}
 
 function renderMesas(){
   const g=document.getElementById('tablesGrid');g.innerHTML="";
@@ -760,7 +800,92 @@ function descargarBalanceCSV(){
   const a=document.createElement("a");a.href=url;a.download=`Balance_FrutaBendita_${per}_${hoyISO()}.csv`;
   document.body.appendChild(a);a.click();document.body.removeChild(a);
 }
+function guardarMovimientoFin(){
+  if(!userAct||userAct.role!=='admin')return alert("Solo el Administrador puede registrar en Finanzas.");
+  const cat=document.getElementById('finCat').value;
+  const desc=document.getElementById('finDesc').value.trim();
+  const monto=parseInt(document.getElementById('finMonto').value);
+  const origen=document.getElementById('finOrigen').value;
+  if(!desc||isNaN(monto)||monto<=0)return alert("Completa el detalle y un valor válido.");
+  if(!state.finanzas)state.finanzas=[];
+  const hora=new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'});
+  state.finanzas.push({id:"FIN-"+Date.now(),fecha:hoyISO(),hora,cat,desc,monto,origen,usuario:userAct.name});
+  if(origen==="Gaveta Turno"&&state.caja&&state.caja.abierta){
+    if(!state.gastos)state.gastos=[];
+    state.gastos.push({id:"G-"+Date.now(),fecha:hoyISO(),hora,desc:`[${cat}] ${desc}`,monto,metodo:"Efectivo",cajero:userAct.name,turnoId:state.caja.apertura});
+    syncSave('gastos');
+  }
+  syncSave('finanzas');
+  document.getElementById('finDesc').value="";document.getElementById('finMonto').value="";
+  renderFinanzas();renderCaja();
+  alert("✅ Movimiento registrado en Finanzas.");
+}
 
+function eliminarMovimientoFin(id){
+  if(!userAct||userAct.role!=='admin')return;
+  if(confirm("¿Eliminar este registro financiero?")){
+    state.finanzas=(state.finanzas||[]).filter(x=>x.id!==id);
+    syncSave('finanzas');renderFinanzas();
+  }
+}
+
+function renderFinanzas(){
+  const box=document.getElementById('finResumenBox'),listaDiv=document.getElementById('finLista');
+  if(!box||!listaDiv)return;
+  const per=document.getElementById('finPeriodo').value,hoy=hoyISO();
+  const ventasPer=state.ventas.filter(v=>!v.anulada&&(per==='dia'?(v.fecha===hoy):per==='mes'?(v.fecha||'').startsWith(hoy.slice(0,7)):(v.fecha||'').startsWith(hoy.slice(0,4))));
+  const finPer=(state.finanzas||[]).filter(f=>per==='dia'?(f.fecha===hoy):per==='mes'?(f.fecha||'').startsWith(hoy.slice(0,7)):(f.fecha||'').startsWith(hoy.slice(0,4)));
+
+  const totalIngresos=ventasPer.reduce((a,b)=>a+b.total,0);
+  const porCat={"Materia Prima":0,"Colaboradores":0,"Arriendo y Recibos":0,"Merma":0,"Otros":0};
+  finPer.forEach(f=>{porCat[f.cat]=(porCat[f.cat]||0)+f.monto;});
+  const totalEgresos=Object.values(porCat).reduce((a,b)=>a+b,0);
+  const utilidad=totalIngresos-totalEgresos;
+
+  const histEfVentas=sumarPagos(state.ventas.filter(v=>!v.anulada)).ef;
+  const histComprasEf=(state.finanzas||[]).filter(f=>f.origen==="Efectivo Ventas").reduce((a,b)=>a+b.monto,0);
+  const disponibleSurtido=histEfVentas-histComprasEf;
+
+  box.innerHTML=`
+    <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span>🟢 Ingresos por Ventas:</span><b style="color:var(--ok)">${money(totalIngresos)}</b></div>
+    <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span>🍓 Materia Prima:</span><b>-${money(porCat["Materia Prima"])}</b></div>
+    <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span>👥 Colaboradores:</span><b>-${money(porCat["Colaboradores"])}</b></div>
+    <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span>🏠 Arriendo y Recibos:</span><b>-${money(porCat["Arriendo y Recibos"])}</b></div>
+    <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span>🗑️ Merma / Otros:</span><b>-${money(porCat["Merma"]+porCat["Otros"])}</b></div>
+    <div style="border-top:1px dashed #cbd5e0;margin:6px 0;padding-top:6px;display:flex;justify-content:space-between;font-size:.95rem">
+      <span>UTILIDAD NETA PERIODO:</span><b style="color:${utilidad>=0?'var(--ok)':'var(--busy)'}">${money(utilidad)}</b>
+    </div>
+    <div style="background:#ebf8ff;padding:7px;border-radius:7px;margin-top:6px;display:flex;justify-content:space-between;color:#2b6cb0">
+      <span>💵 Efectivo libre p/ surtir mañana:</span><b>${money(disponibleSurtido)}</b>
+    </div>`;
+
+  listaDiv.innerHTML=finPer.length?"":"<p style='font-size:.8rem;color:#718096'>Sin movimientos registrados en este periodo.</p>";
+  finPer.slice().reverse().forEach(f=>{
+    listaDiv.innerHTML+=`<div class="fac-row">
+      <span><b>[${f.cat}]</b> ${f.desc}<br><small style="color:#718096">${f.fecha} ${f.hora} • ${f.origen}</small></span>
+      <div style="display:flex;align-items:center;gap:6px">
+        <b style="color:var(--busy)">-${money(f.monto)}</b>
+        <button onclick="eliminarMovimientoFin('${f.id}')" style="background:#fed7d7;color:var(--busy);border:none;padding:3px 6px;border-radius:4px">✕</button>
+      </div>
+    </div>`;
+  });
+}
+
+function descargarFinanzasCSV(){
+  const per=document.getElementById('finPeriodo').value,hoy=hoyISO();
+  const finPer=(state.finanzas||[]).filter(f=>per==='dia'?(f.fecha===hoy):per==='mes'?(f.fecha||'').startsWith(hoy.slice(0,7)):(f.fecha||'').startsWith(hoy.slice(0,4)));
+  const ventasPer=state.ventas.filter(v=>!v.anulada&&(per==='dia'?(v.fecha===hoy):per==='mes'?(v.fecha||'').startsWith(hoy.slice(0,7)):(v.fecha||'').startsWith(hoy.slice(0,4))));
+  if(!finPer.length&&!ventasPer.length)return alert("No hay movimientos en este periodo.");
+  let csv="\uFEFFFecha;Hora;Tipo;Categoria;Detalle;Origen_Pago;Valor\n";
+  ventasPer.forEach(v=>{csv+=`${v.fecha};${v.hora};INGRESO;Ventas POS;Factura ${v.id} (${v.mesa});${v.pago};${v.total}\n`;});
+  finPer.forEach(f=>{csv+=`${f.fecha};${f.hora};EGRESO;${f.cat};"${f.desc}";${f.origen};-${f.monto}\n`;});
+  const totIn=ventasPer.reduce((a,b)=>a+b.total,0),totOut=finPer.reduce((a,b)=>a+b.monto,0);
+  csv+=`\nRESUMEN FINANCIERO (${per.toUpperCase()});;;;;;\nTotal Ingresos;;;;;;${totIn}\nTotal Egresos (Compras/Recibos/Nomina/Merma);;;;;;-${totOut}\nUTILIDAD NETA;;;;;;${totIn-totOut}\n`;
+  const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");a.href=url;a.download=`Finanzas_FrutaBendita_${per}_${hoy}.csv`;
+  document.body.appendChild(a);a.click();document.body.removeChild(a);
+}
 function addProduct(){const cat=document.getElementById('newCat').value.trim(),name=document.getElementById('newName').value.trim(),price=parseInt(document.getElementById('newPrice').value),stVal=document.getElementById('newStock').value.trim();if(!cat||!name||isNaN(price))return alert("Completa datos.");state.menu.push({id:"p"+Date.now(),cat,name,price,stock:stVal===""?null:parseInt(stVal)});syncSave('menu');refreshUI();document.getElementById('newName').value="";document.getElementById('newPrice').value="";document.getElementById('newStock').value="";alert("✅ Agregado");}
 function renderInv(){const cont=document.getElementById('invList');cont.innerHTML="";state.menu.forEach((p,idx)=>{const row=document.createElement('div');row.style="border-bottom:1px solid #e2e8f0;padding:8px 0;display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:.82rem";row.innerHTML=`<div style="flex:1"><strong>${p.name}</strong><br><span style="color:#718096">${p.cat}</span></div><input type="number" value="${p.price}" style="width:72px;padding:4px;border:1px solid #cbd5e0;border-radius:5px" onchange="updProd(${idx},'price',this.value)"><input type="number" value="${p.stock??''}" placeholder="∞" style="width:52px;padding:4px;border:1px solid #cbd5e0;border-radius:5px" onchange="updProd(${idx},'stock',this.value)"><button onclick="delProd(${idx})" style="background:#fed7d7;color:var(--busy);border:none;padding:4px 7px;border-radius:5px">✕</button>`;cont.appendChild(row);});}
 function updProd(idx,f,v){if(f==='price')state.menu[idx].price=parseInt(v)||0;if(f==='stock')state.menu[idx].stock=v===""?null:parseInt(v);syncSave('menu');refreshUI();}
