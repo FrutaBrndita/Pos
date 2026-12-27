@@ -175,6 +175,7 @@ header{background:var(--menta);color:#fff;padding:10px 14px;display:flex;justify
       <button class="a-tab" id="tabBtnInv" onclick="showAdminSub('subInv',this)">📦 Menú/Stock</button>
       <button class="a-tab" id="tabBtnTeam" onclick="showAdminSub('subTeam',this)">👥 Equipo</button>
       <button class="a-tab" id="tabBtnFin" onclick="showAdminSub('subFin',this)">💰 Finanzas</button>
+      <button class="a-tab" id="tabBtnRec" onclick="showAdminSub('subRec',this)">🧾 Recetas</button>
     </div>
 
     <div id="subCaja" class="admin-sub box">
@@ -251,7 +252,51 @@ header{background:var(--menta);color:#fff;padding:10px 14px;display:flex;justify
         <div id="repTop"></div>
       </div>
     </div>
+<div id="subRec" class="admin-sub" style="display:none">
+      <div class="box">
+        <h3>🚨 Alerta de Compras para Mañana (Stock Bajo)</h3>
+        <div id="recAlertasBox" style="font-size:.82rem;margin-top:6px"></div>
+      </div>
 
+      <div class="box">
+        <h3>🧾 1. Receta Fija por Producto</h3>
+        <select class="inp" id="recProdSel" onchange="renderRecetas()" style="margin-top:6px;font-weight:700"></select>
+        <div id="recCostoResumen" style="background:var(--crema);padding:8px;border-radius:8px;font-size:.82rem;margin-bottom:8px"></div>
+        <div style="display:flex;gap:5px">
+          <input class="inp" id="recInsInp" list="insumosDatalist" placeholder="Insumo (ej. Fresa, Vaso 12oz...)" style="flex:2">
+          <input class="inp" type="number" step="0.1" id="recCantInp" placeholder="Cant (g / ml / Und)" style="flex:1">
+        </div>
+        <button class="btn-full" style="background:var(--menta2);margin-top:0" onclick="addIngredienteReceta()">➕ Agregar Ingrediente Fijo</button>
+        <div id="recIngLista" style="margin-top:8px"></div>
+      </div>
+
+      <div class="box">
+        <h3>🍓 2. Descuento Automático por Sabor Elegido</h3>
+        <p style="font-size:.78rem;color:#718096;margin-bottom:6px">Cuando marquen un sabor/opción en la comanda (ej. Fresa, Mango, Nutella), descontará esta cantidad:</p>
+        <div style="display:flex;gap:5px">
+          <input class="inp" id="sabChipInp" placeholder="Opción comanda (ej. Fresa)" style="flex:1">
+          <input class="inp" id="sabInsInp" list="insumosDatalist" placeholder="Insumo a descontar" style="flex:1">
+          <input class="inp" type="number" step="0.1" id="sabCantInp" placeholder="g / ml / Und" style="width:85px">
+        </div>
+        <button class="btn-full" style="background:var(--rosa2);margin-top:0" onclick="addReglaSabor()">➕ Guardar Regla de Sabor</button>
+        <div id="recSaboresLista" style="margin-top:8px"></div>
+      </div>
+
+      <div class="box">
+        <h3>⚖️ 3. Auditoría: Teórico vs. Inventario Físico</h3>
+        <p style="font-size:.78rem;color:#718096;margin-bottom:6px">Ingresa cuánto pesaste/contaste físicamente hoy para detectar merma oculta:</p>
+        <select class="inp" id="audInsSel"></select>
+        <div style="display:flex;gap:6px">
+          <input class="inp" type="number" step="0.1" id="audFisicoInp" placeholder="Peso/Cant. física real hoy">
+          <select class="inp" id="audUnidadSel" style="width:110px">
+            <option value="base">En g / ml / Und</option>
+            <option value="Libras">En Libras (500g)</option>
+            <option value="Kilos">En Kilos (1000g)</option>
+          </select>
+        </div>
+        <button class="btn-full" style="background:#dd6b20;margin-top:0" onclick="registrarAuditoriaFisica()">📊 Comparar y Ajustar Merma Oculta</button>
+      </div>
+    </div>
     <div id="subInv" class="admin-sub" style="display:none">
       <div class="box">
         <h4>➕ Nuevo Producto / Categoría</h4>
@@ -426,12 +471,14 @@ function initFirebase(){
             if(!pendingVentas.length)state.ventas=val.ventas||[];
             state.caja=val.caja||{abierta:false,base:0,apertura:"",cajero:""};
             state.finanzas=val.finanzas||[];
+            state.recetas=val.recetas||{};
+state.sabores=val.sabores||[];
             state.cuentas=val.cuentas||{};
             mesasList.forEach(m=>{
               if(!state.cuentas[m])state.cuentas[m]={items:[],cliente:"",llevar:m==="Domicilio",pago:"Efectivo"};
               if(!state.cuentas[m].items)state.cuentas[m].items=[];
             });
-            ['users','menu','ventas','caja','cuentas','finanzas'
+            ['users','menu','ventas','caja','cuentas','finanzas','recetas','sabores'
             ].forEach(k=>localStorage.setItem('fb_'+k,JSON.stringify(state[k])));
             refreshUI();
           }
@@ -468,6 +515,7 @@ function okPin(){
   document.getElementById('tabBtnInv').style.display=isAdmin?'block':'none';
   document.getElementById('tabBtnFin').style.display=isAdmin?'block':'none';
   document.getElementById('tabBtnTeam').style.display=isAdmin?'block':'none';
+  document.getElementById('tabBtnRec').style.display=isAdmin?'block':'none';
   goTab('vMesas');
 }
 function logout(){userAct=null;document.getElementById('loginScreen').style.display='flex';}
@@ -489,7 +537,7 @@ function showAdminSub(id,btn){
   document.querySelectorAll('.a-tab').forEach(b=>b.classList.remove('active'));
   document.getElementById(id).style.display='block';btn.classList.add('active');refreshUI();
 }
-function refreshUI(){renderMesas();renderCats();renderMenu();renderCuenta();renderCaja();renderReportes();renderFinanzas();renderInv();renderTeam();}
+function refreshUI(){renderMesas();renderCats();renderMenu();renderCuenta();renderCaja();renderReportes();renderFinanzas();renderRecetas();renderInv();renderTeam();}
 
 function renderMesas(){
   const g=document.getElementById('tablesGrid');g.innerHTML="";
@@ -665,6 +713,7 @@ function cobrar(){
   state.ventas.push(nuevaVenta);
   if(!isOnline){pendingVentas.push(nuevaVenta);localStorage.setItem('fb_pending_ventas',JSON.stringify(pendingVentas));updateConnBadges();}
   syncSave('ventas');syncSave('menu');
+  descontarRecetasPorVenta(c.items);
   const efRec=parseInt(document.getElementById('inpEfectivoRecibido').value)||0;
   if(c.pago==="Efectivo"&&efRec>0&&efRec<tot)return alert("El efectivo recibido ("+money(efRec)+") es menor al total ("+money(tot)+").");
   const cambioLinea=(c.pago==="Efectivo"&&efRec>=tot)?`Recibido: ${money(efRec)} | Devueltas: ${money(efRec-tot)}\n`:'';
@@ -901,6 +950,178 @@ function descargarFinanzasCSV(){
   const url=URL.createObjectURL(blob);
   const a=document.createElement("a");a.href=url;a.download=`Finanzas_FrutaBendita_${per}_${hoy}.csv`;
   document.body.appendChild(a);a.click();document.body.removeChild(a);
+}
+  function convABase(cant,unidad){
+  if(unidad==='Libras')return{cant:cant*500,uBase:'g'};
+  if(unidad==='Kilos')return{cant:cant*1000,uBase:'g'};
+  if(unidad==='Gramos')return{cant:cant,uBase:'g'};
+  if(unidad==='Litros')return{cant:cant*1000,uBase:'ml'};
+  return{cant:cant,uBase:'Und'};
+}
+
+function getStockInsumos(){
+  const mapa={};
+  (state.finanzas||[]).filter(f=>f.cat==='Materia Prima').forEach(f=>{
+    const nom=f.desc.trim();
+    const conv=convABase(f.cant||0,f.unidad||'Unidades');
+    if(!mapa[nom])mapa[nom]={uBase:conv.uBase,compBase:0,compPesos:0,salBase:0};
+    if(f.tipo==='COMPRA'){
+      mapa[nom].compBase+=conv.cant;
+      mapa[nom].compPesos+=(f.monto||0);
+    }else if(f.tipo==='CONSUMO_MERMA'||f.tipo==='VENTA_RECETA'){
+      const usoConv=convABase((f.uso||0)+(f.merma||0),f.unidad||'Unidades');
+      mapa[nom].salBase+=usoConv.cant;
+    }
+  });
+  Object.values(mapa).forEach(d=>{
+    d.saldo=Math.max(0,+(d.compBase-d.salBase).toFixed(1));
+    d.costoBase=d.compBase>0?(d.compPesos/d.compBase):0;
+  });
+  return mapa;
+}
+
+function descontarRecetasPorVenta(items){
+  if(!state.finanzas)state.finanzas=[];
+  const recetas=state.recetas||{},sabores=state.sabores||[];
+  const hora=new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'});
+  const descMap={};
+
+  items.forEach(it=>{
+    (recetas[it.prodId]||[]).forEach(ing=>{
+      descMap[ing.insumo]=(descMap[ing.insumo]||0)+(ing.cant*it.qty);
+    });
+    if(it.note){
+      const notaLow=it.note.toLowerCase();
+      sabores.forEach(reg=>{
+        if(notaLow.includes(reg.chip.toLowerCase())){
+          descMap[reg.insumo]=(descMap[reg.insumo]||0)+(reg.cant*it.qty);
+        }
+      });
+    }
+  });
+
+  const stockActual=getStockInsumos();
+  Object.entries(descMap).forEach(([insumo,cantBase])=>{
+    if(cantBase>0){
+      const uBase=(stockActual[insumo]&&stockActual[insumo].uBase)||'g';
+      const uOrig=uBase==='g'?'Gramos':(uBase==='ml'?'Litros':'Unidades');
+      const cantOrig=uBase==='ml'?(cantBase/1000):cantBase;
+      state.finanzas.push({
+        id:"REC-"+Date.now()+"-"+Math.random().toString(36).slice(2,5),
+        fecha:hoyISO(),hora,tipo:"VENTA_RECETA",cat:"Materia Prima",
+        desc:insumo,unidad:uOrig,uso:cantOrig,merma:0,monto:0,origen:"Venta POS",usuario:userAct?userAct.name:'POS'
+      });
+    }
+  });
+  if(Object.keys(descMap).length>0){syncSave('finanzas');renderFinanzas();}
+}
+
+function addIngredienteReceta(){
+  const prodId=document.getElementById('recProdSel').value;
+  const insumo=document.getElementById('recInsInp').value.trim();
+  const cant=parseFloat(document.getElementById('recCantInp').value);
+  if(!prodId||!insumo||isNaN(cant)||cant<=0)return alert("Selecciona producto, insumo y cantidad.");
+  if(!state.recetas)state.recetas={};
+  if(!state.recetas[prodId])state.recetas[prodId]=[];
+  state.recetas[prodId].push({insumo,cant});
+  syncSave('recetas');
+  document.getElementById('recInsInp').value="";document.getElementById('recCantInp').value="";
+  renderRecetas();
+}
+
+function delIngredienteReceta(prodId,idx){
+  state.recetas[prodId].splice(idx,1);
+  syncSave('recetas');renderRecetas();
+}
+
+function addReglaSabor(){
+  const chip=document.getElementById('sabChipInp').value.trim();
+  const insumo=document.getElementById('sabInsInp').value.trim();
+  const cant=parseFloat(document.getElementById('sabCantInp').value);
+  if(!chip||!insumo||isNaN(cant)||cant<=0)return alert("Completa opción, insumo y cantidad.");
+  if(!state.sabores)state.sabores=[];
+  state.sabores.push({chip,insumo,cant});
+  syncSave('sabores');
+  document.getElementById('sabChipInp').value="";document.getElementById('sabInsInp').value="";document.getElementById('sabCantInp').value="";
+  renderRecetas();
+}
+
+function delReglaSabor(idx){
+  state.sabores.splice(idx,1);
+  syncSave('sabores');renderRecetas();
+}
+
+function registrarAuditoriaFisica(){
+  const insumo=document.getElementById('audInsSel').value;
+  const val=parseFloat(document.getElementById('audFisicoInp').value);
+  const uSel=document.getElementById('audUnidadSel').value;
+  if(!insumo||isNaN(val)||val<0)return alert("Ingresa el peso o cantidad física real.");
+  const stock=getStockInsumos()[insumo];
+  if(!stock)return alert("Insumo sin compras registradas.");
+  let fisicoBase=val;
+  if(uSel==='Libras')fisicoBase=val*500;
+  if(uSel==='Kilos')fisicoBase=val*1000;
+
+  const difBase=+(stock.saldo-fisicoBase).toFixed(1);
+  if(difBase<=0)return alert(`✅ Inventario cuadrado: Teórico (${stock.saldo}${stock.uBase}) vs Físico (${fisicoBase}${stock.uBase}). No hay merma faltante.`);
+
+  const costoMerma=Math.round(difBase*stock.costoBase);
+  const uOrig=stock.uBase==='g'?'Gramos':(stock.uBase==='ml'?'Litros':'Unidades');
+  const cantMermaOrig=stock.uBase==='ml'?(difBase/1000):difBase;
+  const hora=new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'});
+
+  state.finanzas.push({
+    id:"AUD-"+Date.now(),fecha:hoyISO(),hora,tipo:"CONSUMO_MERMA",cat:"Materia Prima",
+    desc:insumo,unidad:uOrig,uso:0,merma:cantMermaOrig,nota:"Ajuste Auditoría Física",
+    monto:costoMerma,origen:"Auditoría",usuario:userAct.name
+  });
+  syncSave('finanzas');
+  document.getElementById('audFisicoInp').value="";
+  renderRecetas();renderFinanzas();
+  alert(`⚠️ Merma oculta detectada y descontada: ${difBase} ${stock.uBase} (${money(costoMerma)}).`);
+}
+
+function renderRecetas(){
+  const prodSel=document.getElementById('recProdSel'),audSel=document.getElementById('audInsSel'),alertaBox=document.getElementById('recAlertasBox');
+  if(!prodSel||!audSel||!alertaBox)return;
+  const stock=getStockInsumos();
+
+  // 1. Alertas de stock bajo (< 1000g / 2 libras, < 1000ml o < 15 Und)
+  const bajos=Object.entries(stock).filter(([_,d])=>(d.uBase==='g'&&d.saldo<1000)||(d.uBase==='ml'&&d.saldo<1000)||(d.uBase==='Und'&&d.saldo<15));
+  alertaBox.innerHTML=bajos.length
+    ?bajos.map(([nom,d])=>`<div style="color:var(--busy);padding:3px 0;border-bottom:1px dashed #fed7d7">⚠️ <b>${nom}:</b> Quedan <b>${d.saldo} ${d.uBase}</b> ${d.uBase==='g'?'('+(d.saldo/500).toFixed(1)+' lb)':''} — Comprar para mañana</div>`).join("")
+    :"<span style='color:var(--ok);font-weight:700'>✅ Todos los insumos tienen stock suficiente para mañana.</span>";
+
+  // 2. Selectores de producto y auditoría
+  const prevP=prodSel.value;
+  prodSel.innerHTML=state.menu.map(p=>`<option value="${p.id}">${p.cat} - ${p.name} (${money(p.price)})</option>`).join("");
+  if(prevP)prodSel.value=prevP;
+
+  const prevA=audSel.value;
+  audSel.innerHTML=Object.entries(stock).map(([nom,d])=>`<option value="${nom}">${nom} (Teórico: ${d.saldo} ${d.uBase})</option>`).join("");
+  if(prevA)audSel.value=prevA;
+
+  // 3. Costo real vs Precio de venta
+  const pAct=state.menu.find(p=>p.id===prodSel.value);
+  const ings=(state.recetas||{})[prodSel.value]||[];
+  let costoTotal=0;
+  const ingDiv=document.getElementById('recIngLista');ingDiv.innerHTML="";
+  ings.forEach((ing,idx)=>{
+    const st=stock[ing.insumo];
+    const cIng=st?Math.round(ing.cant*st.costoBase):0;
+    costoTotal+=cIng;
+    ingDiv.innerHTML+=`<div class="fac-row"><span><b>${ing.insumo}</b>: ${ing.cant} ${st?st.uBase:'g/Und'} (${money(cIng)})</span><button onclick="delIngredienteReceta('${prodSel.value}',${idx})" style="background:#fed7d7;color:var(--busy);border:none;padding:3px 6px;border-radius:4px">✕</button></div>`;
+  });
+  if(pAct){
+    const margen=pAct.price>0?Math.round(((pAct.price-costoTotal)/pAct.price)*100):0;
+    document.getElementById('recCostoResumen').innerHTML=`Precio Venta: <b>${money(pAct.price)}</b> • Costo Fijo Receta: <b>${money(costoTotal)}</b> • Margen Bruto: <b style="color:${margen>=50?'var(--ok)':'var(--warn)'}">${margen}% (${money(pAct.price-costoTotal)})</b>`;
+  }
+
+  // 4. Reglas de sabores
+  const sabDiv=document.getElementById('recSaboresLista');sabDiv.innerHTML="";
+  (state.sabores||[]).forEach((s,idx)=>{
+    sabDiv.innerHTML+=`<div class="fac-row"><span>Cuando elijan <b>"${s.chip}"</b> → descuenta <b>${s.cant}</b> de <b>${s.insumo}</b></span><button onclick="delReglaSabor(${idx})" style="background:#fed7d7;color:var(--busy);border:none;padding:3px 6px;border-radius:4px">✕</button></div>`;
+  });
 }
 function addProduct(){const cat=document.getElementById('newCat').value.trim(),name=document.getElementById('newName').value.trim(),price=parseInt(document.getElementById('newPrice').value),stVal=document.getElementById('newStock').value.trim();if(!cat||!name||isNaN(price))return alert("Completa datos.");state.menu.push({id:"p"+Date.now(),cat,name,price,stock:stVal===""?null:parseInt(stVal)});syncSave('menu');refreshUI();document.getElementById('newName').value="";document.getElementById('newPrice').value="";document.getElementById('newStock').value="";alert("✅ Agregado");}
 function renderInv(){const cont=document.getElementById('invList');cont.innerHTML="";state.menu.forEach((p,idx)=>{const row=document.createElement('div');row.style="border-bottom:1px solid #e2e8f0;padding:8px 0;display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:.82rem";row.innerHTML=`<div style="flex:1"><strong>${p.name}</strong><br><span style="color:#718096">${p.cat}</span></div><input type="number" value="${p.price}" style="width:72px;padding:4px;border:1px solid #cbd5e0;border-radius:5px" onchange="updProd(${idx},'price',this.value)"><input type="number" value="${p.stock??''}" placeholder="∞" style="width:52px;padding:4px;border:1px solid #cbd5e0;border-radius:5px" onchange="updProd(${idx},'stock',this.value)"><button onclick="delProd(${idx})" style="background:#fed7d7;color:var(--busy);border:none;padding:4px 7px;border-radius:5px">✕</button>`;cont.appendChild(row);});}
