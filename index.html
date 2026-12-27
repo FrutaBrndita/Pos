@@ -691,11 +691,25 @@ function registrarGasto(){
   const metodo=document.getElementById('gastoMetodo').value;
   if(!desc||isNaN(monto)||monto<=0)return alert("Ingresa el concepto y un monto válido.");
   if(!state.gastos)state.gastos=[];
+  if(!state.finanzas)state.finanzas=[];
   const hora=new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'});
-  state.gastos.push({id:"G-"+Date.now(),fecha:hoyISO(),hora,desc,monto,metodo,cajero:userAct.name,turnoId:state.caja.apertura});
+  const gId="G-"+Date.now();
+  const origenFin=metodo==="Efectivo"?"Gaveta Turno":"Nequi / Banco";
+
+  state.gastos.push({id:gId,fecha:hoyISO(),hora,desc,monto,metodo,cajero:userAct.name,turnoId:state.caja.apertura});
+  state.finanzas.push({
+    id:"FIN-"+gId,fecha:hoyISO(),hora,tipo:"COMPRA",cat:"Otros",
+    desc:`[Gasto Caja] ${desc}`,cant:1,unidad:"Und",costoUnit:monto,
+    monto,origen:origenFin,usuario:userAct.name
+  });
+
   syncSave('gastos');
-  document.getElementById('gastoDesc').value="";document.getElementById('gastoMonto').value="";
+  syncSave('finanzas');
+  document.getElementById('gastoDesc').value="";
+  document.getElementById('gastoMonto').value="";
   renderCaja();
+  if(typeof renderFinanzas==='function')renderFinanzas();
+  alert("✅ Gasto registrado y descontado automáticamente.");
 }
 function abrirCaja(){
   if(!userAct||userAct.role==='mesero')return alert("Sin permiso.");
@@ -843,9 +857,8 @@ function renderFinanzas(){
   const utilidad=totalIngresos-totalEgresos;
 
   const histEfVentas=sumarPagos(state.ventas.filter(v=>!v.anulada)).ef;
-  const histComprasEf=(state.finanzas||[]).filter(f=>f.origen==="Efectivo Ventas").reduce((a,b)=>a+b.monto,0);
-  const disponibleSurtido=histEfVentas-histComprasEf;
-
+  const histComprasEf=(state.finanzas||[]).filter(f=>f.tipo!=="CONSUMO_MERMA"&&(f.origen==="Efectivo Ventas"||f.origen==="Gaveta Turno")).reduce((a,b)=>a+b.monto,0);
+const disponibleSurtido=histEfVentas-histComprasEf;
   box.innerHTML=`
     <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span>🟢 Ingresos por Ventas:</span><b style="color:var(--ok)">${money(totalIngresos)}</b></div>
     <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span>🍓 Materia Prima:</span><b>-${money(porCat["Materia Prima"])}</b></div>
