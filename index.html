@@ -487,7 +487,8 @@ let state={
   menu:JSON.parse(localStorage.getItem('fb_menu'))||defaultMenu,
   cuentas:JSON.parse(localStorage.getItem('fb_cuentas'))||{},
   ventas:JSON.parse(localStorage.getItem('fb_ventas'))||[],
-  caja:JSON.parse(localStorage.getItem('fb_caja'))||{abierta:false,base:0,apertura:"",cajero:""}
+  caja:JSON.parse(localStorage.getItem('fb_caja'))||{abierta:false,base:0,apertura:"",cajero:""},
+    
   catInsumos:JSON.parse(localStorage.getItem('fb_catInsumos'))||JSON.parse(JSON.stringify(defaultCatalogoInsumos)),
 };
 let pendingVentas=JSON.parse(localStorage.getItem('fb_pending_ventas'))||[];
