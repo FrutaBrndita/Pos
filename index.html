@@ -199,39 +199,107 @@ header{background:var(--menta);color:#fff;padding:10px 14px;display:flex;justify
     </div>
 <div id="subFin" class="admin-sub" style="display:none">
       <div class="box">
-        <h3>💰 Registrar Compra, Gasto o Merma</h3>
-        <select class="inp" id="finCat" style="margin-top:6px;font-weight:700">
-          <option value="Materia Prima">🍓 Compra Materia Prima (Surtido diario)</option>
+        <h3>🍓 1. Registrar Compra de Insumo / Gasto</h3>
+        <select class="inp" id="finCat" onchange="toggleInsumoFields()" style="margin-top:6px;font-weight:700">
+          <option value="Materia Prima">🍓 Compra Materia Prima (Por Libra/Kilo/Und)</option>
           <option value="Colaboradores">👥 Pago Colaboradores / Turnos</option>
           <option value="Arriendo y Recibos">🏠 Arriendo y Recibos Públicos</option>
-          <option value="Merma">🗑️ Merma / Pérdida de Producto</option>
           <option value="Otros">📦 Otros Gastos</option>
         </select>
-        <input class="inp" id="finDesc" placeholder="Detalle (ej. 5kg fresa ayer, recibo luz, merma mango...)">
-        <div style="display:flex;gap:6px">
-          <input type="number" class="inp" id="finMonto" placeholder="Valor ($)">
-          <select class="inp" id="finOrigen">
-            <option value="Efectivo Ventas">💵 Efectivo Ventas (Ayer/Hoy)</option>
-            <option value="Nequi / Banco">📲 Nequi / Banco</option>
-            <option value="Gaveta Turno">🗄️ Gaveta Turno Actual</option>
+        <div id="boxProvInsumo" style="display:flex;gap:6px">
+          <select class="inp" id="finProvCat" onchange="actualizarListaInsumos()" style="flex:1">
+            <option value="Todas">📁 Categoría / Proveedor (Todos)</option>
+            <option value="Frutas">🍎 Frutas</option>
+            <option value="Enlatadas o procesadas">🥫 Enlatadas o procesadas</option>
+            <option value="Lácteos">🧀 Lácteos</option>
+            <option value="Panadería">🥐 Panadería y Repostería</option>
+            <option value="Desechable">🥤 Desechable (Wao / Darnel)</option>
+            <option value="D1">🛒 D1</option>
+            <option value="Ara">🏪 Ara</option>
           </select>
         </div>
-        <button class="btn-full" style="background:var(--menta2);margin-top:0" onclick="guardarMovimientoFin()">✅ Registrar Movimiento</button>
+        <input class="inp" id="finDesc" list="insumosDatalist" placeholder="Selecciona o escribe el insumo (ej. Fresa, 9oz Darnel...)">
+        <datalist id="insumosDatalist"></datalist>
+        <div id="boxInsumoCant" style="display:flex;gap:6px">
+          <input type="number" step="0.1" class="inp" id="finCant" placeholder="Cantidad (ej. 10)">
+          <select class="inp" id="finUnidad">
+            <option value="Libras">Libras (500g)</option>
+            <option value="Kilos">Kilos (1000g)</option>
+            <option value="Gramos">Gramos (g)</option>
+            <option value="Litros">Litros (L)</option>
+            <option value="Unidades">Unidades</option>
+          </select>
+        </div>
+        <div style="display:flex;gap:6px">
+          <input type="number" class="inp" id="finMonto" placeholder="Valor Total ($)">
+          <select class="inp" id="finOrigen">
+            <option value="Efectivo Ventas">💵 Efectivo Ventas</option>
+            <option value="Nequi / Banco">📲 Nequi / Banco</option>
+            <option value="Gaveta Turno">🗄️ Gaveta Turno</option>
+          </select>
+        </div>
+        <button class="btn-full" style="background:var(--menta2);margin-top:0" onclick="guardarMovimientoFin()">✅ Guardar Compra / Gasto</button>
       </div>
 
       <div class="box">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-          <h3>📊 Balance Real (Entradas vs. Salidas)</h3>
-          <select id="finPeriodo" onchange="renderFinanzas()" style="padding:6px;border-radius:8px;border:1px solid #cbd5e0;font-weight:700">
-            <option value="dia">Hoy</option>
-            <option value="mes">Este Mes</option>
-            <option value="anio">Este Año</option>
+        <h3>⚖️ 2. Control Diario de Consumo y Merma</h3>
+        <select class="inp" id="selInsumoUso"></select>
+        <div style="display:flex;gap:6px">
+          <input type="number" step="0.1" class="inp" id="inpUsoDia" placeholder="Usado hoy (ej. 6.5)">
+          <input type="number" step="0.1" class="inp" id="inpMermaDia" placeholder="Merma/Daño (ej. 0.5)">
+        </div>
+        <input class="inp" id="inpNotaMerma" placeholder="Motivo merma (ej. fruta madura, derrame...)">
+        <button class="btn-full" style="background:#dd6b20;margin-top:0" onclick="registrarConsumoMerma()">📉 Descontar Uso y Merma del Día</button>
+      </div>
+
+      <div class="box">
+        <h3>🗂️ 3. Gestionar Catálogo de Insumos</h3>
+        <div style="display:flex;gap:6px">
+          <select class="inp" id="newInsCat" style="flex:1">
+            <option value="Frutas">Frutas</option>
+            <option value="Enlatadas o procesadas">Enlatadas o procesadas</option>
+            <option value="Lácteos">Lácteos</option>
+            <option value="Panadería">Panadería</option>
+            <option value="Desechable">Desechable</option>
+            <option value="D1">D1</option>
+            <option value="Ara">Ara</option>
           </select>
+          <input class="inp" id="newInsNom" placeholder="Nuevo insumo..." style="flex:1.3">
+          <button type="button" onclick="agregarInsumoCatalogo()" style="background:var(--menta2);color:#fff;border:none;border-radius:8px;padding:0 12px;font-weight:700;height:40px">➕</button>
+        </div>
+        <details style="font-size:.8rem;margin-top:4px">
+          <summary style="cursor:pointer;font-weight:700;color:var(--menta2)">Ver / Quitar insumos del catálogo</summary>
+          <div id="catInsumosAdminList" style="max-height:180px;overflow-y:auto;margin-top:6px"></div>
+        </details>
+      </div>
+
+      <div class="box">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;flex-wrap:wrap">
+          <h3>📊 Balance y Comparativo</h3>
+          <div style="display:flex;gap:4px">
+            <select id="filtroProvRep" onchange="renderFinanzas()" style="padding:5px;border-radius:8px;border:1px solid #cbd5e0;font-size:.78rem;font-weight:700">
+              <option value="Todas">Todos los Prov.</option>
+              <option value="Frutas">Frutas</option>
+              <option value="Enlatadas o procesadas">Enlatadas</option>
+              <option value="Lácteos">Lácteos</option>
+              <option value="Panadería">Panadería</option>
+              <option value="Desechable">Desechable</option>
+              <option value="D1">D1</option>
+              <option value="Ara">Ara</option>
+            </select>
+            <select id="finPeriodo" onchange="renderFinanzas()" style="padding:5px;border-radius:8px;border:1px solid #cbd5e0;font-size:.78rem;font-weight:700">
+              <option value="dia">Hoy</option>
+              <option value="mes">Mes</option>
+              <option value="anio">Año</option>
+            </select>
+          </div>
         </div>
         <div id="finResumenBox" style="background:var(--crema);padding:10px;border-radius:10px;font-size:.85rem;margin-bottom:10px"></div>
-        <button class="btn-full" style="background:#2b6cb0;margin-top:0;margin-bottom:10px" onclick="descargarFinanzasCSV()">📥 Descargar Balance General + Egresos (.csv)</button>
-        <h4>📋 Historial de Compras, Pagos y Merma</h4>
-        <div id="finLista" style="margin-top:8px"></div>
+        <button class="btn-full" style="background:#2b6cb0;margin-top:0;margin-bottom:10px" onclick="descargarFinanzasCSV()">📥 Descargar Comparativo Excel (.csv)</button>
+        <h4>📦 Rendimiento por Insumo (Filtrado)</h4>
+        <div id="insumosCompLista" style="margin:8px 0"></div>
+        <h4 style="margin-top:12px">📋 Historial Detallado de Movimientos</h4>
+        <div id="finLista" style="margin-top:6px"></div>
       </div>
     </div>
     <div id="subRep" class="admin-sub" style="display:none">
@@ -403,6 +471,15 @@ const optsMap={
   jugosAgua:["Lulo-Limón","Fresa-Sandía-Limón","Frutos Amarillos","Frutos Rojos","Maracuyá","Mora"],
   pastel:["Carne Verdura","Pollo Verdura","Jamón y Queso"]
 };
+  const defaultCatalogoInsumos = {
+  "Frutas": ["Fresa", "Mango", "Piña", "Papaya", "Limón", "Lulo", "Pera", "Manzana", "Kiwi", "Guanábana", "Mora"],
+  "Enlatadas o procesadas": ["Cereza", "Durazno"],
+  "Lácteos": ["Cuajada", "Criollo", "Lechera", "Arequipe", "Mascream", "Leche en polvo"],
+  "Panadería": ["Mantequilla Vitina", "Harina", "Almidón", "Arepa harina", "CMC", "Azúcar", "Fécula", "Esencia mango", "Esencia frutos rojos", "Esencia vainilla", "Esencia coco", "Oblea", "Coco", "Salimón", "Grajeas", "Maní", "Color", "Cobertura", "Salsa de chocolate"],
+  "Desechable": ["B1", "C1", "J1", "P1", "9oz Wao", "14oz Wao", "16oz Wao", "9oz Darnel", "12oz Darnel", "16oz Darnel", "Tarrina 24oz Darnel", "Tapa domo Darnel", "Tapa plana Wao", "Cuchara", "Tenedor", "Cuchillo", "Pitillo", "T20", "T30"],
+  "D1": ["Torta", "Límpido", "Jabón líquido", "Lava loza"],
+  "Ara": ["Crema de leche", "Leche", "Gomitas", "Brownie", "Café", "Nutella", "Huevos", "Galletas Tingo Tango", "Galleta Redondita", "Servilletas", "Papel higiénico", "Bolsas de basura", "Limpia vidrios", "Ambientador"]
+};
 const mesasList=["Mesa 1","Mesa 2","Mesa 3","Mesa 4","Mesa 5","Mesa 6","Mesa 7","Mesa 8","Mesa 9","Mesa 10","Mesa 11","Mesa 12","Mesa 13","Mesa 14","Barra","Domicilio"];
 
 let state={
@@ -411,6 +488,7 @@ let state={
   cuentas:JSON.parse(localStorage.getItem('fb_cuentas'))||{},
   ventas:JSON.parse(localStorage.getItem('fb_ventas'))||[],
   caja:JSON.parse(localStorage.getItem('fb_caja'))||{abierta:false,base:0,apertura:"",cajero:""}
+  catInsumos:JSON.parse(localStorage.getItem('fb_catInsumos'))||JSON.parse(JSON.stringify(defaultCatalogoInsumos)),
 };
 let pendingVentas=JSON.parse(localStorage.getItem('fb_pending_ventas'))||[];
 mesasList.forEach(m=>{if(!state.cuentas[m])state.cuentas[m]={items:[],cliente:"",llevar:m==="Domicilio",pago:"Efectivo"};});
@@ -472,13 +550,14 @@ function initFirebase(){
             state.caja=val.caja||{abierta:false,base:0,apertura:"",cajero:""};
             state.finanzas=val.finanzas||[];
             state.recetas=val.recetas||{};
+            state.catInsumos=val.catInsumos||JSON.parse(JSON.stringify(defaultCatalogoInsumos));
 state.sabores=val.sabores||[];
             state.cuentas=val.cuentas||{};
             mesasList.forEach(m=>{
               if(!state.cuentas[m])state.cuentas[m]={items:[],cliente:"",llevar:m==="Domicilio",pago:"Efectivo"};
               if(!state.cuentas[m].items)state.cuentas[m].items=[];
             });
-            ['users','menu','ventas','caja','cuentas','finanzas','recetas','sabores'
+           ['users','menu','ventas','caja','cuentas','finanzas','recetas','sabores','catInsumos'
             ].forEach(k=>localStorage.setItem('fb_'+k,JSON.stringify(state[k])));
             refreshUI();
           }
@@ -863,56 +942,163 @@ function descargarBalanceCSV(){
   const a=document.createElement("a");a.href=url;a.download=`Balance_FrutaBendita_${per}_${hoyISO()}.csv`;
   document.body.appendChild(a);a.click();document.body.removeChild(a);
 }
+function getCatDeInsumo(nombre){
+  const catObj=state.catInsumos||defaultCatalogoInsumos;
+  const low=nombre.trim().toLowerCase();
+  for(const [cat,lista] of Object.entries(catObj)){
+    if(lista.some(x=>x.toLowerCase()===low))return cat;
+  }
+  return "Otros";
+}
+
+function actualizarListaInsumos(){
+  const dl=document.getElementById('insumosDatalist');
+  if(!dl)return;
+  const filtro=document.getElementById('finProvCat')?document.getElementById('finProvCat').value:'Todas';
+  const catObj=state.catInsumos||defaultCatalogoInsumos;
+  dl.innerHTML="";
+  Object.entries(catObj).forEach(([cat,items])=>{
+    if(filtro==='Todas'||filtro===cat){
+      items.forEach(it=>{dl.innerHTML+=`<option value="${it}" label="${cat}">`;});
+    }
+  });
+}
+
+function agregarInsumoCatalogo(){
+  if(!userAct||userAct.role!=='admin')return;
+  const cat=document.getElementById('newInsCat').value;
+  const nom=document.getElementById('newInsNom').value.trim();
+  if(!nom)return alert("Escribe el nombre del insumo.");
+  if(!state.catInsumos)state.catInsumos=JSON.parse(JSON.stringify(defaultCatalogoInsumos));
+  if(!state.catInsumos[cat])state.catInsumos[cat]=[];
+  if(state.catInsumos[cat].some(x=>x.toLowerCase()===nom.toLowerCase()))return alert("Ese insumo ya existe en esta categoría.");
+  state.catInsumos[cat].push(nom);
+  syncSave('catInsumos');
+  document.getElementById('newInsNom').value="";
+  renderFinanzas();
+  alert(`✅ "${nom}" agregado a ${cat}.`);
+}
+
+function quitarInsumoCatalogo(cat,idx){
+  if(!userAct||userAct.role!=='admin')return;
+  const nom=state.catInsumos[cat][idx];
+  if(confirm(`¿Quitar "${nom}" de ${cat}?`)){
+    state.catInsumos[cat].splice(idx,1);
+    syncSave('catInsumos');
+    renderFinanzas();
+  }
+}
+
+function toggleInsumoFields(){
+  const esMP=document.getElementById('finCat').value==='Materia Prima';
+  document.getElementById('boxInsumoCant').style.display=esMP?'flex':'none';
+  document.getElementById('boxProvInsumo').style.display=esMP?'flex':'none';
+}
+
 function guardarMovimientoFin(){
-  if(!userAct||userAct.role!=='admin')return alert("Solo el Administrador puede registrar en Finanzas.");
+  if(!userAct||userAct.role!=='admin')return alert("Solo el Administrador puede registrar.");
   const cat=document.getElementById('finCat').value;
   const desc=document.getElementById('finDesc').value.trim();
   const monto=parseInt(document.getElementById('finMonto').value);
   const origen=document.getElementById('finOrigen').value;
-  if(!desc||isNaN(monto)||monto<=0)return alert("Completa el detalle y un valor válido.");
+  const cant=parseFloat(document.getElementById('finCant').value)||0;
+  const unidad=document.getElementById('finUnidad').value;
+  let provCat=document.getElementById('finProvCat')?document.getElementById('finProvCat').value:'Todas';
+  if(provCat==='Todas')provCat=getCatDeInsumo(desc);
+
+  if(!desc||isNaN(monto)||monto<=0)return alert("Completa el nombre y un valor válido.");
+  if(cat==='Materia Prima'&&cant<=0)return alert("Ingresa la cantidad comprada (ej. 5 libras).");
   if(!state.finanzas)state.finanzas=[];
   const hora=new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'});
-  state.finanzas.push({id:"FIN-"+Date.now(),fecha:hoyISO(),hora,cat,desc,monto,origen,usuario:userAct.name});
+  const costoUnit=(cat==='Materia Prima'&&cant>0)?Math.round(monto/cant):0;
+
+  state.finanzas.push({
+    id:"FIN-"+Date.now(),fecha:hoyISO(),hora,tipo:"COMPRA",cat,provCat:cat==='Materia Prima'?provCat:'',desc,
+    cant:cat==='Materia Prima'?cant:0,unidad:cat==='Materia Prima'?unidad:'',
+    costoUnit,monto,origen,usuario:userAct.name
+  });
+
   if(origen==="Gaveta Turno"&&state.caja&&state.caja.abierta){
     if(!state.gastos)state.gastos=[];
     state.gastos.push({id:"G-"+Date.now(),fecha:hoyISO(),hora,desc:`[${cat}] ${desc}`,monto,metodo:"Efectivo",cajero:userAct.name,turnoId:state.caja.apertura});
     syncSave('gastos');
   }
   syncSave('finanzas');
-  document.getElementById('finDesc').value="";document.getElementById('finMonto').value="";
+  document.getElementById('finDesc').value="";document.getElementById('finMonto').value="";document.getElementById('finCant').value="";
   renderFinanzas();renderCaja();
-  alert("✅ Movimiento registrado en Finanzas.");
+  alert("✅ Registro guardado correctamente.");
+}
+
+function registrarConsumoMerma(){
+  if(!userAct||userAct.role!=='admin')return alert("Solo el Administrador puede registrar.");
+  const sel=document.getElementById('selInsumoUso').value;
+  if(!sel)return alert("Primero registra al menos una compra de Materia Prima.");
+  const [nombre,unidad]=sel.split("||");
+  const uso=parseFloat(document.getElementById('inpUsoDia').value)||0;
+  const merma=parseFloat(document.getElementById('inpMermaDia').value)||0;
+  const nota=document.getElementById('inpNotaMerma').value.trim();
+  if(uso<=0&&merma<=0)return alert("Ingresa la cantidad usada o la merma del día.");
+
+  const comprasIns=(state.finanzas||[]).filter(f=>f.cat==='Materia Prima'&&f.tipo==='COMPRA'&&f.desc.toLowerCase()===nombre.toLowerCase());
+  const totCant=comprasIns.reduce((a,b)=>a+(b.cant||0),0);
+  const totValor=comprasIns.reduce((a,b)=>a+(b.monto||0),0);
+  const costoProm=totCant>0?(totValor/totCant):0;
+  const costoMerma=Math.round(merma*costoProm);
+  const hora=new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'});
+
+  state.finanzas.push({
+    id:"USO-"+Date.now(),fecha:hoyISO(),hora,tipo:"CONSUMO_MERMA",cat:"Materia Prima",provCat:getCatDeInsumo(nombre),
+    desc:nombre,unidad,uso,merma,nota,monto:costoMerma,origen:"Inventario",usuario:userAct.name
+  });
+  syncSave('finanzas');
+  document.getElementById('inpUsoDia').value="";document.getElementById('inpMermaDia').value="";document.getElementById('inpNotaMerma').value="";
+  renderFinanzas();
+  alert(`✅ Registrado: ${uso} ${unidad} usados y ${merma} ${unidad} de merma (${money(costoMerma)}).`);
 }
 
 function eliminarMovimientoFin(id){
   if(!userAct||userAct.role!=='admin')return;
-  if(confirm("¿Eliminar este registro financiero?")){
+  if(confirm("¿Eliminar este registro?")){
     state.finanzas=(state.finanzas||[]).filter(x=>x.id!==id);
     syncSave('finanzas');renderFinanzas();
   }
 }
 
 function renderFinanzas(){
-  const box=document.getElementById('finResumenBox'),listaDiv=document.getElementById('finLista');
+  const box=document.getElementById('finResumenBox'),listaDiv=document.getElementById('finLista'),compDiv=document.getElementById('insumosCompLista');
   if(!box||!listaDiv)return;
+  if(!state.catInsumos)state.catInsumos=JSON.parse(JSON.stringify(defaultCatalogoInsumos));
+  actualizarListaInsumos();
+
   const per=document.getElementById('finPeriodo').value,hoy=hoyISO();
-  const ventasPer=state.ventas.filter(v=>!v.anulada&&(per==='dia'?(v.fecha===hoy):per==='mes'?(v.fecha||'').startsWith(hoy.slice(0,7)):(v.fecha||'').startsWith(hoy.slice(0,4))));
-  const finPer=(state.finanzas||[]).filter(f=>per==='dia'?(f.fecha===hoy):per==='mes'?(f.fecha||'').startsWith(hoy.slice(0,7)):(f.fecha||'').startsWith(hoy.slice(0,4)));
+  const filtroProv=document.getElementById('filtroProvRep')?document.getElementById('filtroProvRep').value:'Todas';
+  const enPeriodo=f=>per==='dia'?(f.fecha===hoy):per==='mes'?(f.fecha||'').startsWith(hoy.slice(0,7)):(f.fecha||'').startsWith(hoy.slice(0,4));
+  const coincideProv=f=>filtroProv==='Todas'||(f.provCat||getCatDeInsumo(f.desc))===filtroProv;
+
+  const ventasPer=state.ventas.filter(v=>!v.anulada&&enPeriodo(v));
+  const finPer=(state.finanzas||[]).filter(enPeriodo);
+  const finFiltrado=finPer.filter(coincideProv);
 
   const totalIngresos=ventasPer.reduce((a,b)=>a+b.total,0);
   const porCat={"Materia Prima":0,"Colaboradores":0,"Arriendo y Recibos":0,"Merma":0,"Otros":0};
-  finPer.forEach(f=>{porCat[f.cat]=(porCat[f.cat]||0)+f.monto;});
-  const totalEgresos=Object.values(porCat).reduce((a,b)=>a+b,0);
-  const utilidad=totalIngresos-totalEgresos;
+  finPer.forEach(f=>{
+    if(f.tipo==="CONSUMO_MERMA"||f.tipo==="VENTA_RECETA")porCat["Merma"]+=(f.monto||0);
+    else porCat[f.cat]=(porCat[f.cat]||0)+(f.monto||0);
+  });
+  const egresosCaja=porCat["Materia Prima"]+porCat["Colaboradores"]+porCat["Arriendo y Recibos"]+porCat["Otros"];
+  const utilidad=totalIngresos-egresosCaja;
 
- const histPagos=sumarPagos(state.ventas.filter(v=>!v.anulada));
+  const histPagos=sumarPagos(state.ventas.filter(v=>!v.anulada));
   const histTotalEntradas=histPagos.ef+histPagos.tr+histPagos.tj;
-  const histTotalSalidas=(state.finanzas||[]).filter(f=>f.tipo!=="CONSUMO_MERMA").reduce((a,b)=>a+b.monto,0);
+  const histTotalSalidas=(state.finanzas||[]).filter(f=>f.tipo!=="CONSUMO_MERMA"&&f.tipo!=="VENTA_RECETA").reduce((a,b)=>a+b.monto,0);
   const disponibleSurtido=histTotalEntradas-histTotalSalidas;
+
+  const gastoProvSel=filtroProv!=='Todas'?finFiltrado.filter(f=>f.cat==='Materia Prima'&&f.tipo==='COMPRA').reduce((a,b)=>a+b.monto,0):0;
 
   box.innerHTML=`
     <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span>🟢 Ingresos Totales (Ef + Nequi + Tarj):</span><b style="color:var(--ok)">${money(totalIngresos)}</b></div>
-    <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span>🍓 Compras Materia Prima:</span><b>-${money(porCat["Materia Prima"])}</b></div>
+    <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span>🍓 Compras Materia Prima (Total):</span><b>-${money(porCat["Materia Prima"])}</b></div>
+    ${filtroProv!=='Todas'?`<div style="display:flex;justify-content:space-between;margin-bottom:4px;color:#2b6cb0"><span>🔎 Solo ${filtroProv}:</span><b>-${money(gastoProvSel)}</b></div>`:''}
     <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span>👥 Colaboradores:</span><b>-${money(porCat["Colaboradores"])}</b></div>
     <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span>🏠 Arriendo y Recibos:</span><b>-${money(porCat["Arriendo y Recibos"])}</b></div>
     <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span>📦 Otros Gastos:</span><b>-${money(porCat["Otros"])}</b></div>
@@ -924,12 +1110,69 @@ function renderFinanzas(){
       <span>💰 Saldo libre total (Ef + Nequi):</span><b>${money(disponibleSurtido)}</b>
     </div>`;
 
-  listaDiv.innerHTML=finPer.length?"":"<p style='font-size:.8rem;color:#718096'>Sin movimientos registrados en este periodo.</p>";
-  finPer.slice().reverse().forEach(f=>{
+  // Render lista admin de catálogo para quitar insumos
+  const adminList=document.getElementById('catInsumosAdminList');
+  if(adminList){
+    adminList.innerHTML="";
+    Object.entries(state.catInsumos).forEach(([cat,items])=>{
+      adminList.innerHTML+=`<div style="font-weight:700;margin-top:6px;color:var(--menta2)">${cat} (${items.length})</div>`;
+      items.forEach((it,idx)=>{
+        adminList.innerHTML+=`<div style="display:flex;justify-content:space-between;padding:2px 4px;border-bottom:1px solid #edf2f7"><span>${it}</span><button onclick="quitarInsumoCatalogo('${cat}',${idx})" style="background:#fed7d7;color:var(--busy);border:none;border-radius:4px;padding:1px 6px">✕</button></div>`;
+      });
+    });
+  }
+
+  // Agrupar insumos
+  const mapaInsumos={};
+  (state.finanzas||[]).filter(f=>f.cat==='Materia Prima').forEach(f=>{
+    const key=f.desc.trim();
+    const pCat=f.provCat||getCatDeInsumo(key);
+    if(!mapaInsumos[key])mapaInsumos[key]={provCat:pCat,unidad:f.unidad||'Und',compCant:0,compPesos:0,uso:0,merma:0,mermaPesos:0,histComp:0,histSal:0};
+    if(f.tipo==='CONSUMO_MERMA'||f.tipo==='VENTA_RECETA'){
+      mapaInsumos[key].histSal+=(f.uso||0)+(f.merma||0);
+      if(enPeriodo(f)){mapaInsumos[key].uso+=(f.uso||0);mapaInsumos[key].merma+=(f.merma||0);mapaInsumos[key].mermaPesos+=(f.monto||0);}
+    }else{
+      mapaInsumos[key].histComp+=(f.cant||0);
+      if(enPeriodo(f)){mapaInsumos[key].compCant+=(f.cant||0);mapaInsumos[key].compPesos+=(f.monto||0);}
+    }
+  });
+
+  const selUso=document.getElementById('selInsumoUso');
+  if(selUso){
+    const prev=selUso.value;selUso.innerHTML="";
+    Object.entries(mapaInsumos).forEach(([nom,d])=>{
+      const saldo=Math.max(0,+(d.histComp-d.histSal).toFixed(2));
+      selUso.innerHTML+=`<option value="${nom}||${d.unidad}">${nom} [${d.provCat}] (Disp: ${saldo} ${d.unidad})</option>`;
+    });
+    if(prev)selUso.value=prev;
+  }
+
+  if(compDiv){
+    const entries=Object.entries(mapaInsumos).filter(([_,d])=>(filtroProv==='Todas'||d.provCat===filtroProv)&&(d.compCant>0||d.uso>0||d.merma>0));
+    compDiv.innerHTML=entries.length?"":"<p style='font-size:.8rem;color:#718096'>Sin movimientos de insumos en este filtro.</p>";
+    entries.forEach(([nom,d])=>{
+      const saldo=Math.max(0,+(d.histComp-d.histSal).toFixed(2));
+      const pctMerma=d.compCant>0?Math.round((d.merma/d.compCant)*100):0;
+      compDiv.innerHTML+=`<div style="background:#f7fafc;border:1px solid #e2e8f0;padding:8px;border-radius:8px;margin-bottom:6px;font-size:.8rem">
+        <div style="display:flex;justify-content:space-between"><strong>🍓 ${nom} <small style="color:#718096">(${d.provCat})</small></strong><span>Saldo: <b>${saldo} ${d.unidad}</b></span></div>
+        <div style="margin-top:3px;color:#4a5568">Comprado: <b>${d.compCant} ${d.unidad}</b> (${money(d.compPesos)})</div>
+        <div style="color:#4a5568">Usado: <b>${d.uso} ${d.unidad}</b> • Merma: <b style="color:var(--busy)">${d.merma} ${d.unidad} (${pctMerma}% / ${money(d.mermaPesos)})</b></div>
+      </div>`;
+    });
+  }
+
+  listaDiv.innerHTML=finFiltrado.length?"":"<p style='font-size:.8rem;color:#718096'>Sin movimientos en este filtro.</p>";
+  finFiltrado.slice().reverse().forEach(f=>{
+    const pTag=f.provCat?` [${f.provCat}]`:'';
+    const detTxt=f.tipo==='CONSUMO_MERMA'
+      ?`<b>[USO/MERMA]</b> ${f.desc}${pTag}: Usado ${f.uso} ${f.unidad} | Merma ${f.merma} ${f.unidad} ${f.nota?'('+f.nota+')':''}`
+      :(f.tipo==='VENTA_RECETA'
+        ?`<b>[RECETA VENTA]</b> ${f.desc}${pTag}: -${f.uso} ${f.unidad}`
+        :`<b>[${f.cat}${pTag}]</b> ${f.desc} ${f.cant>0?`(${f.cant} ${f.unidad} a ${money(f.costoUnit)}/u)`:''}`);
     listaDiv.innerHTML+=`<div class="fac-row">
-      <span><b>[${f.cat}]</b> ${f.desc}<br><small style="color:#718096">${f.fecha} ${f.hora} • ${f.origen}</small></span>
+      <span>${detTxt}<br><small style="color:#718096">${f.fecha} ${f.hora} • ${f.origen}</small></span>
       <div style="display:flex;align-items:center;gap:6px">
-        <b style="color:var(--busy)">-${money(f.monto)}</b>
+        <b style="color:var(--busy)">${f.tipo==='CONSUMO_MERMA'?'Merma: ':''}-${money(f.monto)}</b>
         <button onclick="eliminarMovimientoFin('${f.id}')" style="background:#fed7d7;color:var(--busy);border:none;padding:3px 6px;border-radius:4px">✕</button>
       </div>
     </div>`;
@@ -938,17 +1181,27 @@ function renderFinanzas(){
 
 function descargarFinanzasCSV(){
   const per=document.getElementById('finPeriodo').value,hoy=hoyISO();
-  const finPer=(state.finanzas||[]).filter(f=>per==='dia'?(f.fecha===hoy):per==='mes'?(f.fecha||'').startsWith(hoy.slice(0,7)):(f.fecha||'').startsWith(hoy.slice(0,4)));
-  const ventasPer=state.ventas.filter(v=>!v.anulada&&(per==='dia'?(v.fecha===hoy):per==='mes'?(v.fecha||'').startsWith(hoy.slice(0,7)):(v.fecha||'').startsWith(hoy.slice(0,4))));
+  const filtroProv=document.getElementById('filtroProvRep')?document.getElementById('filtroProvRep').value:'Todas';
+  const enPeriodo=f=>per==='dia'?(f.fecha===hoy):per==='mes'?(f.fecha||'').startsWith(hoy.slice(0,7)):(f.fecha||'').startsWith(hoy.slice(0,4));
+  const coincideProv=f=>filtroProv==='Todas'||(f.provCat||getCatDeInsumo(f.desc))===filtroProv;
+  const finPer=(state.finanzas||[]).filter(f=>enPeriodo(f)&&coincideProv(f));
+  const ventasPer=state.ventas.filter(v=>!v.anulada&&enPeriodo(v));
   if(!finPer.length&&!ventasPer.length)return alert("No hay movimientos en este periodo.");
-  let csv="\uFEFFFecha;Hora;Tipo;Categoria;Detalle;Origen_Pago;Valor\n";
-  ventasPer.forEach(v=>{csv+=`${v.fecha};${v.hora};INGRESO;Ventas POS;Factura ${v.id} (${v.mesa});${v.pago};${v.total}\n`;});
-  finPer.forEach(f=>{csv+=`${f.fecha};${f.hora};EGRESO;${f.cat};"${f.desc}";${f.origen};-${f.monto}\n`;});
-  const totIn=ventasPer.reduce((a,b)=>a+b.total,0),totOut=finPer.reduce((a,b)=>a+b.monto,0);
-  csv+=`\nRESUMEN FINANCIERO (${per.toUpperCase()});;;;;;\nTotal Ingresos;;;;;;${totIn}\nTotal Egresos (Compras/Recibos/Nomina/Merma);;;;;;-${totOut}\nUTILIDAD NETA;;;;;;${totIn-totOut}\n`;
+  let csv="\uFEFFFecha;Hora;Tipo;Categoria;Proveedor_Grupo;Insumo_Detalle;Cantidad;Unidad;Costo_Unitario;Origen;Valor_Total\n";
+  if(filtroProv==='Todas'){
+    ventasPer.forEach(v=>{csv+=`${v.fecha};${v.hora};INGRESO;Ventas POS;POS;Factura ${v.id} (${v.mesa});1;Factura;${v.total};${v.pago};${v.total}\n`;});
+  }
+  finPer.forEach(f=>{
+    const pCat=f.provCat||getCatDeInsumo(f.desc);
+    if(f.tipo==='CONSUMO_MERMA'||f.tipo==='VENTA_RECETA'){
+      csv+=`${f.fecha};${f.hora};${f.tipo};${f.cat};${pCat};"${f.desc} - Usado: ${f.uso} / Merma: ${f.merma} ${f.nota||''}";${f.merma||f.uso};${f.unidad};0;Inventario;-${f.monto}\n`;
+    }else{
+      csv+=`${f.fecha};${f.hora};EGRESO;${f.cat};${pCat};"${f.desc}";${f.cant||1};${f.unidad||'Und'};${f.costoUnit||f.monto};${f.origen};-${f.monto}\n`;
+    }
+  });
   const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"});
   const url=URL.createObjectURL(blob);
-  const a=document.createElement("a");a.href=url;a.download=`Finanzas_FrutaBendita_${per}_${hoy}.csv`;
+  const a=document.createElement("a");a.href=url;a.download=`Comparativo_${filtroProv}_${per}_${hoy}.csv`;
   document.body.appendChild(a);a.click();document.body.removeChild(a);
 }
   function convABase(cant,unidad){
