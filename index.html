@@ -856,20 +856,23 @@ function renderFinanzas(){
   const totalEgresos=Object.values(porCat).reduce((a,b)=>a+b,0);
   const utilidad=totalIngresos-totalEgresos;
 
-  const histEfVentas=sumarPagos(state.ventas.filter(v=>!v.anulada)).ef;
-  const histComprasEf=(state.finanzas||[]).filter(f=>f.tipo!=="CONSUMO_MERMA"&&(f.origen==="Efectivo Ventas"||f.origen==="Gaveta Turno")).reduce((a,b)=>a+b.monto,0);
-const disponibleSurtido=histEfVentas-histComprasEf;
+ const histPagos=sumarPagos(state.ventas.filter(v=>!v.anulada));
+  const histTotalEntradas=histPagos.ef+histPagos.tr+histPagos.tj;
+  const histTotalSalidas=(state.finanzas||[]).filter(f=>f.tipo!=="CONSUMO_MERMA").reduce((a,b)=>a+b.monto,0);
+  const disponibleSurtido=histTotalEntradas-histTotalSalidas;
+
   box.innerHTML=`
-    <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span>🟢 Ingresos por Ventas:</span><b style="color:var(--ok)">${money(totalIngresos)}</b></div>
-    <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span>🍓 Materia Prima:</span><b>-${money(porCat["Materia Prima"])}</b></div>
+    <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span>🟢 Ingresos Totales (Ef + Nequi + Tarj):</span><b style="color:var(--ok)">${money(totalIngresos)}</b></div>
+    <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span>🍓 Compras Materia Prima:</span><b>-${money(porCat["Materia Prima"])}</b></div>
     <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span>👥 Colaboradores:</span><b>-${money(porCat["Colaboradores"])}</b></div>
     <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span>🏠 Arriendo y Recibos:</span><b>-${money(porCat["Arriendo y Recibos"])}</b></div>
-    <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span>🗑️ Merma / Otros:</span><b>-${money(porCat["Merma"]+porCat["Otros"])}</b></div>
+    <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span>📦 Otros Gastos:</span><b>-${money(porCat["Otros"])}</b></div>
+    <div style="display:flex;justify-content:space-between;margin-bottom:4px;color:var(--busy)"><span>🗑️ Pérdida por Merma (Costo):</span><b>${money(porCat["Merma"])}</b></div>
     <div style="border-top:1px dashed #cbd5e0;margin:6px 0;padding-top:6px;display:flex;justify-content:space-between;font-size:.95rem">
       <span>UTILIDAD NETA PERIODO:</span><b style="color:${utilidad>=0?'var(--ok)':'var(--busy)'}">${money(utilidad)}</b>
     </div>
     <div style="background:#ebf8ff;padding:7px;border-radius:7px;margin-top:6px;display:flex;justify-content:space-between;color:#2b6cb0">
-      <span>💵 Efectivo libre p/ surtir mañana:</span><b>${money(disponibleSurtido)}</b>
+      <span>💰 Saldo libre total (Ef + Nequi):</span><b>${money(disponibleSurtido)}</b>
     </div>`;
 
   listaDiv.innerHTML=finPer.length?"":"<p style='font-size:.8rem;color:#718096'>Sin movimientos registrados en este periodo.</p>";
