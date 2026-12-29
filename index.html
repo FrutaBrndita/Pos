@@ -488,8 +488,12 @@ let state={
   cuentas:JSON.parse(localStorage.getItem('fb_cuentas'))||{},
   ventas:JSON.parse(localStorage.getItem('fb_ventas'))||[],
   caja:JSON.parse(localStorage.getItem('fb_caja'))||{abierta:false,base:0,apertura:"",cajero:""},
-    
+
   catInsumos:JSON.parse(localStorage.getItem('fb_catInsumos'))||JSON.parse(JSON.stringify(defaultCatalogoInsumos)),
+  finanzas:JSON.parse(localStorage.getItem('fb_finanzas'))||[],
+  recetas:JSON.parse(localStorage.getItem('fb_recetas'))||{},
+  sabores:JSON.parse(localStorage.getItem('fb_sabores'))||[],
+  gastos:JSON.parse(localStorage.getItem('fb_gastos'))||[],
 };
 let pendingVentas=JSON.parse(localStorage.getItem('fb_pending_ventas'))||[];
 mesasList.forEach(m=>{if(!state.cuentas[m])state.cuentas[m]={items:[],cliente:"",llevar:m==="Domicilio",pago:"Efectivo"};});
@@ -552,13 +556,14 @@ function initFirebase(){
             state.finanzas=val.finanzas||[];
             state.recetas=val.recetas||{};
             state.catInsumos=val.catInsumos||JSON.parse(JSON.stringify(defaultCatalogoInsumos));
-state.sabores=val.sabores||[];
+            state.sabores=val.sabores||[];
+            state.gastos=val.gastos||[];
             state.cuentas=val.cuentas||{};
             mesasList.forEach(m=>{
               if(!state.cuentas[m])state.cuentas[m]={items:[],cliente:"",llevar:m==="Domicilio",pago:"Efectivo"};
               if(!state.cuentas[m].items)state.cuentas[m].items=[];
             });
-           ['users','menu','ventas','caja','cuentas','finanzas','recetas','sabores','catInsumos'
+           ['users','menu','ventas','caja','cuentas','finanzas','recetas','sabores','catInsumos','gastos'
             ].forEach(k=>localStorage.setItem('fb_'+k,JSON.stringify(state[k])));
             refreshUI();
           }
@@ -648,6 +653,10 @@ function renderMenu(){
     d.onclick=()=>{
       if(agotado)return alert("Producto agotado.");
       let tipoOpt = it.opt;
+      if (it.cat === "Ensaladas") tipoOpt = "ensaladas";
+      else if (it.cat === "Chola'o") tipoOpt = "cholao";
+      else if (it.cat === "Frutas Crema") tipoOpt = "frutasCrema";
+            let tipoOpt = it.opt;
       if (it.cat === "Ensaladas") tipoOpt = "ensaladas";
       else if (it.cat === "Chola'o") tipoOpt = "cholao";
       else if (it.cat === "Frutas Crema") tipoOpt = "frutasCrema";
@@ -779,6 +788,8 @@ function cobrar(){
     itemsVendidos.push({name:i.name,qty:i.qty,total:i.price*i.qty});
   });
   const cantEnv=c.envases||0,emp=cantEnv*1000,desc=calcDescuento(sub,c),tot=Math.max(0,sub+emp-desc);
+  const efRec=parseInt(document.getElementById('inpEfectivoRecibido').value)||0;
+  if(c.pago==="Efectivo"&&efRec>0&&efRec<tot)return alert("El efectivo recibido ("+money(efRec)+") es menor al total ("+money(tot)+").");
   let pEf=0,pTr=0,pTj=0,pagoTexto=c.pago;
   if(c.pago==='Mixto'){
     pEf=parseInt(document.getElementById('mixEf').value)||0;pTr=parseInt(document.getElementById('mixTr').value)||0;pTj=parseInt(document.getElementById('mixTj').value)||0;
@@ -794,8 +805,6 @@ function cobrar(){
   if(!isOnline){pendingVentas.push(nuevaVenta);localStorage.setItem('fb_pending_ventas',JSON.stringify(pendingVentas));updateConnBadges();}
   syncSave('ventas');syncSave('menu');
   descontarRecetasPorVenta(c.items);
-  const efRec=parseInt(document.getElementById('inpEfectivoRecibido').value)||0;
-  if(c.pago==="Efectivo"&&efRec>0&&efRec<tot)return alert("El efectivo recibido ("+money(efRec)+") es menor al total ("+money(tot)+").");
   const cambioLinea=(c.pago==="Efectivo"&&efRec>=tot)?`Recibido: ${money(efRec)} | Devueltas: ${money(efRec-tot)}\n`:'';
   const descLinea=desc>0?`Descuento${c.motivoDesc?' ('+c.motivoDesc+')':''}: -${money(desc)}\n`:'';
   lastTicket=`==== FRUTA BENDITA ====\nFactura: ${facId} ${!isOnline?'(OFFLINE)':''}\n${fecha} ${hora} | ${mesaAct}\nCajero: ${userAct.name}\nPago: ${pagoTexto}\n-----------------------\n${det}-----------------------\n${cantEnv>0?'Desechables ('+cantEnv+'): '+money(emp)+'\n':''}${descLinea}TOTAL: ${money(tot)}\n${cambioLinea}¡Gracias por su compra!`;
@@ -1391,3 +1400,4 @@ initFirebase();
 </script>
 </body>
 </html>
+
