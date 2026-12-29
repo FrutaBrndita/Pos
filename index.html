@@ -652,10 +652,7 @@ function renderMenu(){
     const d=document.createElement('div');d.className='p-item'+(agotado?' agotado':'');
     d.onclick=()=>{
       if(agotado)return alert("Producto agotado.");
-      let tipoOpt = it.opt;
-      if (it.cat === "Ensaladas") tipoOpt = "ensaladas";
-      else if (it.cat === "Chola'o") tipoOpt = "cholao";
-      else if (it.cat === "Frutas Crema") tipoOpt = "frutasCrema";
+     
             let tipoOpt = it.opt;
       if (it.cat === "Ensaladas") tipoOpt = "ensaladas";
       else if (it.cat === "Chola'o") tipoOpt = "cholao";
